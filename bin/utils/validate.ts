@@ -6,7 +6,7 @@ const REGISTRY_ITEM_URL = "https://ui.shadcn.com/schema/registry-item.json"
 
 let validateItem: ValidateFunction | null = null
 
-export const validateItemSchema = (item: Record<string, any>) => {
+const validateItemSchema = (item: Record<string, any>) => {
   if (!validateItem) {
     const ajv = new Ajv({ allErrors: true, strict: false })
     const itemSchema = { ...(registryItemSchema as Record<string, any>) }
