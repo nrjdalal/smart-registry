@@ -337,12 +337,12 @@ const main = async () => {
 
         // ~ Remove empty properties from the registry item
         for (const key in registryItem) {
+          const value = registryItem[key]
           if (
-            (Array.isArray(registryItem[key]) &&
-              registryItem[key].length === 0) ||
-            (typeof registryItem[key] === "object" &&
-              registryItem[key] !== null &&
-              Object.keys(registryItem[key]).length === 0)
+            value === null ||
+            value === undefined ||
+            (Array.isArray(value) && value.length === 0) ||
+            (typeof value === "object" && Object.keys(value).length === 0)
           ) {
             delete registryItem[key]
           }

@@ -91,3 +91,30 @@ test("warns and skips an aliased import that resolves to a missing file", async 
   const item = readItem(dir, "button")
   assert.equal(item.name, "button")
 })
+
+test("omits null fields from an item override", async () => {
+  const dir = makeFixture(
+    {
+      "components/ui/button.tsx": "export function Button() { return null }\n",
+    },
+    {
+      name: "test",
+      homepage: "https://example.com",
+      items: [
+        {
+          name: "button",
+          type: "registry:ui",
+          description: null,
+          files: [{ type: "registry:ui", path: "components/ui/button.tsx" }],
+        },
+      ],
+    },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
+  assert.equal(code, 0, `expected exit 0, got ${code}: ${stderr}`)
+  const item = readItem(dir, "button")
+  assert.ok(
+    !("description" in item),
+    `expected the null field omitted, got: ${JSON.stringify(item)}`,
+  )
+})
