@@ -1,14 +1,12 @@
 #!/bin/bash
 
 repos=(
-  "https://github.com/cosscom/coss originui apps/origin"
   "https://github.com/shadcn-ui/ui shadcn apps/v4"
-  "https://github.com/shadcn-ui/ui shadcn-v3 apps/www"
   "https://github.com/nrjdalal/the-next-starter the-next-starter ."
+  "https://github.com/nrjdalal/zerostarter zerostarter web/next"
   "https://github.com/tremorlabs/tremor tremor ."
   "https://github.com/stefan-karger/solid-ui solid-ui apps/docs"
   "https://github.com/kokonut-labs/kokonutui kokonutui . -i registry --remove-prefix kokonutui"
-  "https://github.com/cahyawibawa/ui-topia ui-topia apps/web"
 )
 
 if [ "$1" == "clear" ]; then
@@ -29,7 +27,7 @@ process() {
   [ ! -d "$junkdir/$name" ] && npx gitpick@latest $link $junkdir/$name
 
   rm -rf $junkdir/$name${workdir:+/$workdir}/public/r
-  node dist/bin/index.js -c $junkdir/$name${workdir:+/$workdir} ${@:4}
+  node dist/bin/index.js -c $junkdir/$name${workdir:+/$workdir} ${@:4} || exit 1
   mkdir -p public/$name
   rsync -a --delete $junkdir/$name${workdir:+/$workdir}/public/r/ public/$name
 }
