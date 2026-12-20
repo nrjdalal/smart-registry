@@ -102,6 +102,11 @@ export const typeResolver = async ({
       data.files.push(current)
     } else if (current.startsWith(".")) {
       current = await resolveRelativeImport({ cwd, filepath, current })
+      // ~ Skip a relative import whose target does not exist, so one broken path does not fail the item.
+      if (!fs.existsSync(path.resolve(cwd, current))) {
+        data.missing.push({ import: orignal, resolved: current })
+        continue
+      }
       data.transformations[orignal] = transformer({
         cwd,
         aliases,

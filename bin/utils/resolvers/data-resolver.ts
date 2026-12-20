@@ -29,6 +29,12 @@ export const dataResolver = async ({
 
     resolved.add(filepath)
 
+    // ~ Skip a source file that does not exist, so one broken path does not fail the item.
+    if (!fs.existsSync(path.resolve(cwd, filepath))) {
+      data.missing.push({ import: filepath, resolved: filepath })
+      continue
+    }
+
     data.files.push(filepath)
 
     if (!data.content[filepath]) {

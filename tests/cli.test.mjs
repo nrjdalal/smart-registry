@@ -42,7 +42,7 @@ test("builds a multi-file item with no dependencies", async () => {
   assert.ok(Array.isArray(item.files) && item.files.length >= 1)
 })
 
-test("exits non-zero when an item fails to build", async () => {
+test("warns and skips a registry item whose source file is missing", async () => {
   const dir = makeFixture(
     {
       "components/ui/button.tsx": "export function Button() { return null }\n",
@@ -66,11 +66,21 @@ test("exits non-zero when an item fails to build", async () => {
     },
   )
   const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
-  assert.equal(code, 1, `expected exit 1 when an item fails, got ${code}`)
+  assert.equal(
+    code,
+    0,
+    `expected exit 0 after skipping the item, got ${code}: ${stderr}`,
+  )
   assert.ok(
     stderr.includes("broken"),
-    `expected the failed item named in stderr, got: ${stderr}`,
+    `expected the skipped item named in stderr, got: ${stderr}`,
   )
+  assert.ok(
+    !fs.existsSync(path.join(dir, "public", "r", "broken.json")),
+    "expected no output file for the skipped item",
+  )
+  const item = readItem(dir, "good")
+  assert.equal(item.name, "good")
 })
 
 test("warns and skips an aliased import that resolves to a missing file", async () => {
@@ -85,7 +95,7 @@ test("warns and skips an aliased import that resolves to a missing file", async 
     `expected exit 0 after skipping the import, got ${code}: ${stderr}`,
   )
   assert.ok(
-    stderr.includes("skipped import"),
+    stderr.includes("skipped"),
     `expected a skip warning in stderr, got: ${stderr}`,
   )
   const item = readItem(dir, "button")

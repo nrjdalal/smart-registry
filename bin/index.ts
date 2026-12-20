@@ -182,11 +182,19 @@ const main = async () => {
             console.warn(
               yellow(
                 entry.resolved === entry.import
-                  ? `- ${filepath}: skipped import "${entry.import}", which does not exist`
-                  : `- ${filepath}: skipped import "${entry.import}", it resolves to ${entry.resolved}, which does not exist`,
+                  ? `- ${filepath}: skipped "${entry.import}", which does not exist`
+                  : `- ${filepath}: skipped "${entry.import}", it resolves to ${entry.resolved}, which does not exist`,
               ),
             ),
         )
+
+        // ~ Skip an item whose every source file is missing, so the build warns instead of failing.
+        if (existingConfig?.files?.length && !resolvedData.files.length) {
+          console.warn(
+            yellow(`- ${filepath}: skipped, none of its source files exist`),
+          )
+          continue
+        }
 
         const extend = {
           dependencies: [
