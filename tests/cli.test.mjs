@@ -119,6 +119,37 @@ test("omits null fields from an item override", async () => {
   )
 })
 
+test("builds a short registry.json with no schema warning", async () => {
+  const dir = makeFixture(
+    {
+      "components/ui/button.tsx": "export function Button() { return null }\n",
+    },
+    {
+      $schema: "https://ui.shadcn.com/schema/registry.json",
+      name: "test",
+      homepage: "https://example.com",
+      items: [
+        {
+          name: "button",
+          files: [{ path: "components/ui/button.tsx" }],
+        },
+      ],
+    },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
+  assert.equal(code, 0, `expected exit 0, got ${code}: ${stderr}`)
+  assert.ok(
+    !stderr.includes("must have required property"),
+    `expected no schema warning for a short registry.json, got: ${stderr}`,
+  )
+  const item = readItem(dir, "button")
+  assert.ok(Array.isArray(item.files) && item.files.length >= 1)
+  assert.ok(
+    item.files.every((file) => typeof file.content === "string"),
+    `expected each file filled in with content, got: ${JSON.stringify(item.files)}`,
+  )
+})
+
 test("warns on a legacy item type without failing", async () => {
   const dir = makeFixture(
     {

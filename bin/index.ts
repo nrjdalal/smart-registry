@@ -9,7 +9,7 @@ import { getAliases } from "@/utils/aliases"
 import { getInputRegistry, listRegistryFiles } from "@/utils/files"
 import { dataResolver } from "@/utils/resolvers"
 import { transformer } from "@/utils/transformer"
-import { validateRegistry } from "@/utils/validate"
+import { itemWarnings } from "@/utils/validate"
 import { green, yellow } from "yoctocolors"
 import { author, name, version } from "../package.json"
 
@@ -125,14 +125,6 @@ const main = async () => {
       registryFiles,
     })
 
-    const validationWarnings = validateRegistry(inputRegistry)
-    if (validationWarnings.length) {
-      console.log()
-      validationWarnings.forEach((warning) =>
-        console.warn(yellow(`- ${warning}`)),
-      )
-    }
-
     const failed = [] as string[]
 
     const inputRegistryItems =
@@ -189,7 +181,9 @@ const main = async () => {
           (entry: { import: string; resolved: string }) =>
             console.warn(
               yellow(
-                `- ${filepath}: skipped import "${entry.import}", it resolves to ${entry.resolved}, which does not exist`,
+                entry.resolved === entry.import
+                  ? `- ${filepath}: skipped import "${entry.import}", which does not exist`
+                  : `- ${filepath}: skipped import "${entry.import}", it resolves to ${entry.resolved}, which does not exist`,
               ),
             ),
         )
@@ -412,6 +406,11 @@ const main = async () => {
               ? "📄" + String(registryItem.files.length).padEnd(2, " ")
               : "    "
           }   ${path.relative(process.cwd(), registryItemPath)}`,
+        )
+
+        // ~ Warn on a built item that misses the shadcn schema, before it is written
+        itemWarnings(registryItem.name, registryItem).forEach((warning) =>
+          console.warn(yellow(`- ${warning}`)),
         )
 
         // ~ Create necessary directories and write registry item files
