@@ -41,6 +41,14 @@ export const registryOrder = {
       "meta",
       "docs",
       "categories",
+      "css",
+      "envVars",
+      "extends",
+      "style",
+      "iconLibrary",
+      "baseColor",
+      "theme",
+      "font",
     ],
     type: {
       default: [
@@ -53,6 +61,9 @@ export const registryOrder = {
         "registry:file",
         "registry:component",
         "registry:block",
+        "registry:item",
+        "registry:base",
+        "registry:font",
       ],
     },
     files: {
@@ -68,6 +79,8 @@ export const registryOrder = {
           "registry:hook",
           "registry:ui",
           "registry:style",
+          "registry:base",
+          "registry:item",
         ],
       },
     },
