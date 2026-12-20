@@ -41,3 +41,34 @@ test("builds a multi-file item with no dependencies", async () => {
   assert.equal(item.name, "button")
   assert.ok(Array.isArray(item.files) && item.files.length >= 1)
 })
+
+test("exits non-zero when an item fails to build", async () => {
+  const dir = makeFixture(
+    {
+      "components/ui/button.tsx": "export function Button() { return null }\n",
+    },
+    {
+      $schema: "https://ui.shadcn.com/schema/registry.json",
+      name: "test",
+      homepage: "https://example.com",
+      items: [
+        {
+          name: "broken",
+          type: "registry:ui",
+          files: [{ type: "registry:ui", path: "components/ui/missing.tsx" }],
+        },
+        {
+          name: "good",
+          type: "registry:ui",
+          files: [{ type: "registry:ui", path: "components/ui/button.tsx" }],
+        },
+      ],
+    },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
+  assert.equal(code, 1, `expected exit 1 when an item fails, got ${code}`)
+  assert.ok(
+    stderr.includes("broken"),
+    `expected the failed item named in stderr, got: ${stderr}`,
+  )
+})

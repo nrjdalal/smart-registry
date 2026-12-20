@@ -460,7 +460,7 @@ const main = async () => {
       failed.forEach((file) => console.error(`\x1b[31m- ${file}\x1b[0m`))
     }
 
-    process.exit(0)
+    process.exit(failed.length ? 1 : 0)
   } catch (err: any) {
     console.error(helpMessage)
     console.error(`\n${err.message}\n`)
