@@ -83,6 +83,44 @@ test("warns and skips a registry item whose source file is missing", async () =>
   assert.equal(item.name, "good")
 })
 
+test("builds a registry item from its remaining files when one is missing", async () => {
+  const dir = makeFixture(
+    {
+      "components/ui/button.tsx": "export function Button() { return null }\n",
+    },
+    {
+      $schema: "https://ui.shadcn.com/schema/registry.json",
+      name: "test",
+      homepage: "https://example.com",
+      items: [
+        {
+          name: "pair",
+          type: "registry:ui",
+          files: [
+            { type: "registry:ui", path: "components/ui/button.tsx" },
+            { type: "registry:ui", path: "components/ui/missing.tsx" },
+          ],
+        },
+      ],
+    },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
+  assert.equal(
+    code,
+    0,
+    `expected exit 0 after skipping the file, got ${code}: ${stderr}`,
+  )
+  assert.ok(
+    stderr.includes('skipped "components/ui/missing.tsx"'),
+    `expected a skip warning in stderr, got: ${stderr}`,
+  )
+  const item = readItem(dir, "pair")
+  assert.deepEqual(
+    item.files.map((file) => file.path),
+    ["components/ui/button.tsx"],
+  )
+})
+
 test("warns and skips an aliased import that resolves to a missing file", async () => {
   const dir = makeFixture({
     "components/ui/button.tsx":
@@ -96,6 +134,25 @@ test("warns and skips an aliased import that resolves to a missing file", async 
   )
   assert.ok(
     stderr.includes("skipped"),
+    `expected a skip warning in stderr, got: ${stderr}`,
+  )
+  const item = readItem(dir, "button")
+  assert.equal(item.name, "button")
+})
+
+test("warns and skips a relative import that resolves to a missing file", async () => {
+  const dir = makeFixture({
+    "components/ui/button.tsx":
+      'import { helper } from "./missing"\nexport function Button() { return helper }\n',
+  })
+  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r"])
+  assert.equal(
+    code,
+    0,
+    `expected exit 0 after skipping the import, got ${code}: ${stderr}`,
+  )
+  assert.ok(
+    stderr.includes('skipped "./missing"'),
     `expected a skip warning in stderr, got: ${stderr}`,
   )
   const item = readItem(dir, "button")
