@@ -25,6 +25,7 @@ export const autoDetectPatterns = [
 export const registryOrder = {
   default: ["$schema", "name", "homepage", "items"],
   items: {
+    // ~ Deliberate order: keys read top to bottom as an item is written, so css and envVars sit after meta/docs/categories, not after cssVars.
     default: [
       "$schema",
       "name",
