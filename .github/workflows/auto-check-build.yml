@@ -1,0 +1,47 @@
+name: auto-check-build
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: ["canary", "main"]
+  push:
+    branches: ["canary"]
+  # release.yml runs these jobs as its gate before the publish step
+  workflow_call:
+
+# a fixed prefix: under workflow_call github.workflow is the caller's name, so it would collide with the caller's group
+concurrency:
+  group: auto-check-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2.2.0
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+
+      - name: Build
+        run: bun run build
+
+      - name: Run with zero config
+        shell: bash
+        run: |
+          DEMO="$RUNNER_TEMP/demo"
+          mkdir -p "$DEMO/components/ui"
+          echo 'export const Hello = () => <p>hello</p>' > "$DEMO/components/ui/hello.tsx"
+          node dist/bin/index.js -c "$DEMO"
+          grep -F '"target": "components/ui/hello.tsx"' "$DEMO/public/r/hello.json"
