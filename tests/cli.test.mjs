@@ -118,3 +118,33 @@ test("omits null fields from an item override", async () => {
     `expected the null field omitted, got: ${JSON.stringify(item)}`,
   )
 })
+
+test("warns on a legacy item type without failing", async () => {
+  const dir = makeFixture(
+    {
+      "components/ui/button.tsx": "export function Button() { return null }\n",
+    },
+    {
+      $schema: "https://ui.shadcn.com/schema/registry.json",
+      name: "test",
+      homepage: "https://example.com",
+      items: [
+        {
+          name: "legacy",
+          type: "registry:example",
+          files: [{ type: "registry:ui", path: "components/ui/button.tsx" }],
+        },
+      ],
+    },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
+  assert.equal(code, 0, `expected exit 0 on a warning, got ${code}: ${stderr}`)
+  assert.ok(
+    stderr.includes("must be equal to one of the allowed values"),
+    `expected a schema warning in stderr, got: ${stderr}`,
+  )
+  assert.ok(
+    stderr.includes("legacy"),
+    `expected the item named in the warning, got: ${stderr}`,
+  )
+})

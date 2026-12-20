@@ -9,6 +9,7 @@ import { getAliases } from "@/utils/aliases"
 import { getInputRegistry, listRegistryFiles } from "@/utils/files"
 import { dataResolver } from "@/utils/resolvers"
 import { transformer } from "@/utils/transformer"
+import { validateRegistry } from "@/utils/validate"
 import { green, yellow } from "yoctocolors"
 import { author, name, version } from "../package.json"
 
@@ -123,6 +124,14 @@ const main = async () => {
       aliases,
       registryFiles,
     })
+
+    const validationWarnings = validateRegistry(inputRegistry)
+    if (validationWarnings.length) {
+      console.log()
+      validationWarnings.forEach((warning) =>
+        console.warn(yellow(`- ${warning}`)),
+      )
+    }
 
     const failed = [] as string[]
 
