@@ -30,9 +30,9 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup",
-    "cli": "tsup && node dist/bin/index.js",
-    "dev": "tsup --watch",
+    "build": "tsdown",
+    "cli": "tsdown && node dist/bin/index.js",
+    "dev": "tsdown --watch",
     "prepare": "npx simple-git-hooks",
     "test": "bash scripts/test.sh"
   },
@@ -72,7 +72,7 @@
     "prettier": "^3.4.2",
     "simple-git-hooks": "^2.11.1",
     "sort-package-json": "^2.14.0",
-    "tsup": "^9.0.0",
+    "tsdown": "^0.23.11",
     "typescript": "^7.1.2"
   }
 }
