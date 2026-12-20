@@ -34,7 +34,8 @@
     "cli": "tsdown && node dist/bin/index.js",
     "dev": "tsdown --watch",
     "prepare": "npx simple-git-hooks",
-    "test": "bash scripts/test.sh"
+    "test": "bash scripts/test.sh",
+    "test:unit": "node --test tests/"
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged",
@@ -74,5 +75,8 @@
     "sort-package-json": "^2.14.0",
     "tsdown": "^0.23.11",
     "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
