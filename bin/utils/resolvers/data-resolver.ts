@@ -20,6 +20,7 @@ export const dataResolver = async ({
     dependencies: [] as string[],
     devDependencies: [] as string[],
     files: [] as string[],
+    missing: [] as { import: string; resolved: string }[],
     content: {} as Record<string, string>,
   }
 
@@ -37,7 +38,7 @@ export const dataResolver = async ({
       )
     }
 
-    const { dependencies, devDependencies, files, transformations } =
+    const { dependencies, devDependencies, files, missing, transformations } =
       await typeResolver({
         cwd,
         aliases,
@@ -46,6 +47,7 @@ export const dataResolver = async ({
       })
 
     files.forEach((file) => data.files.push(file))
+    missing.forEach((entry) => data.missing.push(entry))
     dependencies.forEach((dependency) => data.dependencies.push(dependency))
     devDependencies.forEach((devDependency) =>
       data.devDependencies.push(devDependency),
@@ -53,7 +55,7 @@ export const dataResolver = async ({
   }
 
   for (const filepath of data.files) {
-    const { dependencies, devDependencies, files, content } =
+    const { dependencies, devDependencies, files, missing, content } =
       await dataResolver({
         cwd,
         aliases,
@@ -68,6 +70,7 @@ export const dataResolver = async ({
     }
 
     files.forEach((file) => data.files.push(file))
+    missing.forEach((entry) => data.missing.push(entry))
     dependencies.forEach((dependency) => data.dependencies.push(dependency))
     devDependencies.forEach((devDependency) =>
       data.devDependencies.push(devDependency),
@@ -77,6 +80,14 @@ export const dataResolver = async ({
   data.dependencies = [...new Set(data.dependencies)].sort()
   data.devDependencies = [...new Set(data.devDependencies)].sort()
   data.files = [...new Set(data.files)].sort()
+
+  const seenMissing = new Set<string>()
+  data.missing = data.missing.filter((entry) => {
+    const key = `${entry.import}|${entry.resolved}`
+    if (seenMissing.has(key)) return false
+    seenMissing.add(key)
+    return true
+  })
 
   for (const filepath of data.files) {
     const { transformations } = await typeResolver({

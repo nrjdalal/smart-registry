@@ -68,6 +68,7 @@ export const typeResolver = async ({
     dependencies: [] as string[],
     devDependencies: [] as string[],
     files: [] as string[],
+    missing: [] as { import: string; resolved: string }[],
     transformations: {} as Record<string, any>,
   }
 
@@ -88,6 +89,11 @@ export const typeResolver = async ({
 
     if (isAliased) {
       current = await resolveAliasedImport({ cwd, aliases, current })
+      // ~ Skip an aliased import whose target does not exist, so one broken path does not fail the item.
+      if (!fs.existsSync(path.resolve(cwd, current))) {
+        data.missing.push({ import: orignal, resolved: current })
+        continue
+      }
       data.transformations[orignal] = transformer({
         cwd,
         aliases,

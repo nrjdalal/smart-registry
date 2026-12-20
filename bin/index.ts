@@ -9,7 +9,7 @@ import { getAliases } from "@/utils/aliases"
 import { getInputRegistry, listRegistryFiles } from "@/utils/files"
 import { dataResolver } from "@/utils/resolvers"
 import { transformer } from "@/utils/transformer"
-import { green } from "yoctocolors"
+import { green, yellow } from "yoctocolors"
 import { author, name, version } from "../package.json"
 
 const helpMessage = `Version:
@@ -175,6 +175,15 @@ const main = async () => {
             ) || []),
           ],
         })
+
+        resolvedData.missing.forEach(
+          (entry: { import: string; resolved: string }) =>
+            console.warn(
+              yellow(
+                `- ${filepath}: skipped import "${entry.import}", it resolves to ${entry.resolved}, which does not exist`,
+              ),
+            ),
+        )
 
         const extend = {
           dependencies: [

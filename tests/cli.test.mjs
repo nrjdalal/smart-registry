@@ -72,3 +72,22 @@ test("exits non-zero when an item fails to build", async () => {
     `expected the failed item named in stderr, got: ${stderr}`,
   )
 })
+
+test("warns and skips an aliased import that resolves to a missing file", async () => {
+  const dir = makeFixture({
+    "components/ui/button.tsx":
+      'import { helper } from "@/lib/helper"\nexport function Button() { return helper }\n',
+  })
+  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r"])
+  assert.equal(
+    code,
+    0,
+    `expected exit 0 after skipping the import, got ${code}: ${stderr}`,
+  )
+  assert.ok(
+    stderr.includes("skipped import"),
+    `expected a skip warning in stderr, got: ${stderr}`,
+  )
+  const item = readItem(dir, "button")
+  assert.equal(item.name, "button")
+})
