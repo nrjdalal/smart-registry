@@ -13,7 +13,9 @@ if [ "$1" == "clear" ]; then
   rm -rf ~/.junk
 fi
 
-npm run build
+npm run build || exit 1
+
+failed=()
 
 process() {
   local link=$1
@@ -27,11 +29,19 @@ process() {
   [ ! -d "$junkdir/$name" ] && npx gitpick@latest $link $junkdir/$name
 
   rm -rf $junkdir/$name${workdir:+/$workdir}/public/r
-  node dist/bin/index.js -c $junkdir/$name${workdir:+/$workdir} ${@:4} || exit 1
-  mkdir -p public/$name
-  rsync -a --delete $junkdir/$name${workdir:+/$workdir}/public/r/ public/$name
+  if node dist/bin/index.js -c $junkdir/$name${workdir:+/$workdir} ${@:4}; then
+    mkdir -p public/$name
+    rsync -a --delete $junkdir/$name${workdir:+/$workdir}/public/r/ public/$name
+  else
+    failed+=("$name")
+  fi
 }
 
 for repo in "${repos[@]}"; do
   process $repo
 done
+
+if [ ${#failed[@]} -gt 0 ]; then
+  echo "failed to build: ${failed[*]}" >&2
+  exit 1
+fi
