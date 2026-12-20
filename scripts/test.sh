@@ -30,8 +30,8 @@ process() {
 
   rm -rf $junkdir/$name${workdir:+/$workdir}/public/r
   if node dist/bin/index.js -c $junkdir/$name${workdir:+/$workdir} ${@:4}; then
-    mkdir -p public/$name
-    rsync -a --delete $junkdir/$name${workdir:+/$workdir}/public/r/ public/$name
+    mkdir -p public-test/$name
+    rsync -a --delete $junkdir/$name${workdir:+/$workdir}/public/r/ public-test/$name
   else
     failed+=("$name")
   fi
