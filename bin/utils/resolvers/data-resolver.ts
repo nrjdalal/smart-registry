@@ -2,17 +2,20 @@ import fs from "node:fs"
 import path from "node:path"
 import { regex } from "@/constants/regex"
 import { typeResolver } from "@/utils/resolvers"
+import type { Declared } from "@/utils/transformer"
 
 export const dataResolver = async ({
   cwd,
   aliases,
   filepaths,
   resolved,
+  declared,
 }: {
   cwd: string
   aliases: Record<string, string>
   filepaths: string[]
   resolved?: Set<string>
+  declared?: Declared
 }) => {
   resolved = resolved ?? new Set<string>()
 
@@ -50,6 +53,7 @@ export const dataResolver = async ({
         aliases,
         filepath,
         content: data.content[filepath],
+        declared,
       })
 
     files.forEach((file) => data.files.push(file))
@@ -67,6 +71,7 @@ export const dataResolver = async ({
         aliases,
         filepaths: [filepath],
         resolved,
+        declared,
       })
 
     if (!data.content[filepath]) {
@@ -101,6 +106,7 @@ export const dataResolver = async ({
       aliases,
       filepath,
       content: data.content[filepath],
+      declared,
     })
 
     data.content[filepath] = data.content[filepath].replace(

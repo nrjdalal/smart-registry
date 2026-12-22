@@ -2,7 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { regex } from "@/constants/regex"
 import { listFiles } from "@/utils/files"
-import { transformer } from "@/utils/transformer"
+import { transformer, type Declared } from "@/utils/transformer"
 
 export const resolveAliasedImport = async ({
   cwd,
@@ -58,11 +58,13 @@ export const typeResolver = async ({
   aliases,
   filepath,
   content,
+  declared,
 }: {
   cwd: string
   aliases: Record<string, string>
   filepath: string
   content: string
+  declared?: Declared
 }) => {
   const data = {
     dependencies: [] as string[],
@@ -71,6 +73,12 @@ export const typeResolver = async ({
     missing: [] as { import: string; resolved: string }[],
     transformations: {} as Record<string, any>,
   }
+
+  // ~ A ui file the item names in registryDependencies comes from that registry, so it is not inlined.
+  const fromRegistry = (target: string) =>
+    declared?.registryDependencies?.some(
+      (name) => target === `components/ui/${name}.tsx`,
+    )
 
   let imports: string[] = content.match(regex.imports) || []
   if (!imports.length) return data
@@ -98,8 +106,10 @@ export const typeResolver = async ({
         cwd,
         aliases,
         filepath: current,
+        declared,
       })
-      data.files.push(current)
+      if (!fromRegistry(data.transformations[orignal].target))
+        data.files.push(current)
     } else if (current.startsWith(".")) {
       current = await resolveRelativeImport({ cwd, filepath, current })
       // ~ Skip a relative import whose target does not exist, so one broken path does not fail the item.
@@ -111,8 +121,10 @@ export const typeResolver = async ({
         cwd,
         aliases,
         filepath: current,
+        declared,
       })
-      data.files.push(current)
+      if (!fromRegistry(data.transformations[orignal].target))
+        data.files.push(current)
     } else {
       const packageJsonPath = path.resolve(cwd, "package.json")
       let devDependencies: Record<string, string> = {}
