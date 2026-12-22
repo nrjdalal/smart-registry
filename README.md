@@ -192,7 +192,7 @@ public/
 
 You can add/extend the generated `public/r/registry.json` and `public/r/<registry-item>.json` files by creating a `registry.json` file in the root of your project. The properties in this file will be merged with the generated properties.
 
-A file's declared `target` is kept, and an import of that file follows it when the target is a plain path such as `lib/m.json`; a target starting with `~` or `@` keeps the guessed import. An import keeps a `.json` or `.css` extension and drops only a JS or TS one. A declared `target` of `lib/utils.ts` is left out of a multi-file item unless `--with-utils` is set.
+A file's declared `target` is kept, and an import of that file follows it when the target is a plain path such as `lib/m.json`; a target starting with `~` or `@` keeps the guessed import. A leading `src/` is dropped from that import, since `shadcn add` installs the file without it. An import keeps a `.json` or `.css` extension and drops only a JS or TS one. A declared `target` of `lib/utils.ts` is left out of a multi-file item unless `--with-utils` is set.
 
 We will consider the dialog component with the following directory structure to demonstrate the extension of properties.
 

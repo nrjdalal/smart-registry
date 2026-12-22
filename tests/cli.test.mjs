@@ -247,60 +247,13 @@ test("warns on a legacy item type without failing", async () => {
   )
 })
 
-test("keeps a declared target and the import that follows it", async () => {
-  const dir = makeFixture(
-    {
-      "web/tsconfig.json": JSON.stringify({
-        compilerOptions: { paths: { "generated/*": ["../.generated/*"] } },
-      }),
-      "web/lib/a.ts":
-        'import metrics from "generated/m.json"\nexport const a = metrics\n',
-      ".generated/m.json": '{"w":1}\n',
-    },
-    undefined,
-  )
-  const web = path.join(dir, "web")
-  fs.writeFileSync(
-    path.join(web, "registry.json"),
-    JSON.stringify({
-      $schema: "https://ui.shadcn.com/schema/registry.json",
-      name: "test",
-      homepage: "https://example.com",
-      items: [
-        {
-          name: "a",
-          type: "registry:lib",
-          files: [
-            { path: "lib/a.ts", type: "registry:lib" },
-            {
-              path: "../.generated/m.json",
-              type: "registry:file",
-              target: "lib/m.json",
-            },
-          ],
-        },
-      ],
-    }),
-  )
-  const { code, stderr } = await runCli(["-c", web, "-o", "public/r", "-r"])
-  assert.equal(code, 0, `expected exit 0, got ${code}: ${stderr}`)
-  const item = readItem(web, "a")
-  const json = item.files.find((file) => file.path.endsWith("m.json"))
-  assert.equal(json?.target, "lib/m.json", JSON.stringify(item.files))
-  const source = item.files.find((file) => file.path === "lib/a.ts")
-  assert.ok(
-    source.content.includes('"@/lib/m.json"'),
-    `expected the import to follow the target, got: ${source.content}`,
-  )
-})
-
-test("keeps the inferred import when a declared target is not a plain path", async () => {
+const buildDeclared = async ({ declaredPath, target, importFrom }) => {
   const dir = makeFixture({
     "web/tsconfig.json": JSON.stringify({
       compilerOptions: { paths: { "generated/*": ["../.generated/*"] } },
     }),
-    "web/lib/a.ts":
-      'import metrics from "generated/m.json"\nexport const a = metrics\n',
+    "web/lib/a.ts": `import metrics from "${importFrom ?? "generated/m.json"}"\nexport const a = metrics\n`,
+    "web/lib/b.ts": "export const b = 1\n",
     ".generated/m.json": '{"w":1}\n',
   })
   const web = path.join(dir, "web")
@@ -316,11 +269,7 @@ test("keeps the inferred import when a declared target is not a plain path", asy
           type: "registry:lib",
           files: [
             { path: "lib/a.ts", type: "registry:lib" },
-            {
-              path: "../.generated/m.json",
-              type: "registry:file",
-              target: "~/m.json",
-            },
+            { path: declaredPath, type: "registry:file", target },
           ],
         },
       ],
@@ -328,7 +277,28 @@ test("keeps the inferred import when a declared target is not a plain path", asy
   )
   const { code, stderr } = await runCli(["-c", web, "-o", "public/r", "-r"])
   assert.equal(code, 0, `expected exit 0, got ${code}: ${stderr}`)
-  const item = readItem(web, "a")
+  return readItem(web, "a")
+}
+
+test("keeps a declared target and the import that follows it", async () => {
+  const item = await buildDeclared({
+    declaredPath: "../.generated/m.json",
+    target: "lib/m.json",
+  })
+  const json = item.files.find((file) => file.path.endsWith("m.json"))
+  assert.equal(json?.target, "lib/m.json", JSON.stringify(item.files))
+  const source = item.files.find((file) => file.path === "lib/a.ts")
+  assert.ok(
+    source.content.includes('"@/lib/m.json"'),
+    `expected the import to follow the target, got: ${source.content}`,
+  )
+})
+
+test("keeps the inferred import when a declared target is not a plain path", async () => {
+  const item = await buildDeclared({
+    declaredPath: "../.generated/m.json",
+    target: "~/m.json",
+  })
   const json = item.files.find((file) => file.path.endsWith("m.json"))
   assert.equal(json?.target, "~/m.json", JSON.stringify(item.files))
   const source = item.files.find((file) => file.path === "lib/a.ts")
@@ -375,39 +345,6 @@ test("leaves a file out when the item names it in registryDependencies", async (
     `expected the button's package absent, got: ${item.dependencies}`,
   )
 })
-
-const buildDeclared = async ({ declaredPath, target, importFrom }) => {
-  const dir = makeFixture({
-    "web/tsconfig.json": JSON.stringify({
-      compilerOptions: { paths: { "generated/*": ["../.generated/*"] } },
-    }),
-    "web/lib/a.ts": `import metrics from "${importFrom ?? "generated/m.json"}"\nexport const a = metrics\n`,
-    "web/lib/b.ts": "export const b = 1\n",
-    ".generated/m.json": '{"w":1}\n',
-  })
-  const web = path.join(dir, "web")
-  fs.writeFileSync(
-    path.join(web, "registry.json"),
-    JSON.stringify({
-      $schema: "https://ui.shadcn.com/schema/registry.json",
-      name: "test",
-      homepage: "https://example.com",
-      items: [
-        {
-          name: "a",
-          type: "registry:lib",
-          files: [
-            { path: "lib/a.ts", type: "registry:lib" },
-            { path: declaredPath, type: "registry:file", target },
-          ],
-        },
-      ],
-    }),
-  )
-  const { code, stderr } = await runCli(["-c", web, "-o", "public/r", "-r"])
-  assert.equal(code, 0, `expected exit 0, got ${code}: ${stderr}`)
-  return readItem(web, "a")
-}
 
 test("drops a leading src/ from the import and keeps it in the target", async () => {
   const item = await buildDeclared({
