@@ -16,7 +16,10 @@ export const transformer = ({
   filepath: string
   declared?: Declared
 }) => {
-  const own = declared?.files?.find((file) => file.path === filepath)
+  const own = declared?.files?.find(
+    (file) =>
+      path.posix.normalize(file.path) === path.posix.normalize(filepath),
+  )
   const plain =
     own?.target && /^[^~@/]/.test(own.target) ? own.target : undefined
   const originalFilepath = filepath
@@ -130,7 +133,7 @@ export const transformer = ({
     name,
     import:
       "@/" +
-      (plain ?? transformedPath)
+      (plain?.replace(/^src\//, "") ?? transformedPath)
         .replace(cwd + path.sep, "")
         .replace(/\.[cm]?[jt]sx?$/, "")
         .replace(/\/index$/, ""),
