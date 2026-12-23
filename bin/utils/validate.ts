@@ -17,9 +17,10 @@ const validateItemSchema = (item: Record<string, any>) => {
   return validateItem(item)
 }
 
-export const itemWarnings = (name: string, item: Record<string, any>) => {
+export const schemaProblems = (item: Record<string, any>) => {
   if (validateItemSchema(item)) return []
   return (validateItem?.errors ?? []).map(
-    (error) => `item "${name}": ${error.instancePath || "/"} ${error.message}`,
+    ({ instancePath, message, params }) =>
+      `${instancePath || "/"} ${message}${params.allowedValues ? `: ${params.allowedValues.join(", ")}` : ""}`,
   )
 }

@@ -23,7 +23,8 @@ export const dataResolver = async ({
     dependencies: [] as string[],
     devDependencies: [] as string[],
     files: [] as string[],
-    missing: [] as { import: string; resolved: string }[],
+    missing: [] as { from: string; import: string; resolved: string }[],
+    missingFiles: [] as string[],
     content: {} as Record<string, string>,
   }
 
@@ -34,7 +35,7 @@ export const dataResolver = async ({
 
     // ~ Skip a source file that does not exist, so one broken path does not fail the item.
     if (!fs.existsSync(path.resolve(cwd, filepath))) {
-      data.missing.push({ import: filepath, resolved: filepath })
+      data.missingFiles.push(filepath)
       continue
     }
 
@@ -94,7 +95,7 @@ export const dataResolver = async ({
 
   const seenMissing = new Set<string>()
   data.missing = data.missing.filter((entry) => {
-    const key = `${entry.import}|${entry.resolved}`
+    const key = `${entry.from}|${entry.import}`
     if (seenMissing.has(key)) return false
     seenMissing.add(key)
     return true

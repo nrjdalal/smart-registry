@@ -6,11 +6,12 @@ import { codemodCamelToKebab } from "@/codemods/kebab-case"
 import { codemodRadix } from "@/codemods/radix"
 import { registryOrder } from "@/constants/orders"
 import { getAliases } from "@/utils/aliases"
+import { readLevels, type Check } from "@/utils/checks"
 import { getInputRegistry, listRegistryFiles } from "@/utils/files"
 import { dataResolver } from "@/utils/resolvers"
 import { transformer } from "@/utils/transformer"
-import { itemWarnings } from "@/utils/validate"
-import { green, yellow } from "yoctocolors"
+import { schemaProblems } from "@/utils/validate"
+import { green, red, yellow } from "yoctocolors"
 import { author, name, version } from "../package.json"
 
 const helpMessage = `Version:
@@ -34,6 +35,19 @@ With disabled automatic detection:
   -p, --patterns-only     generate registry items for only given files/directories (default: false)
   -r, --registry-only     generate registry items for only given registry.json (default: false)
 
+Checks:
+  invalid-item            a built item that does not match the shadcn schema
+  missing-file            a source file named in registry.json that does not exist
+  missing-import          an import whose target does not exist
+
+Each check is an error by default: the item is not written and the exit code is 1.
+Name one check or "all", flags are read from left to right:
+  -W, --warn <name>       list it as a warning and still write the item
+  -A, --allow <name>      turn it off and still write the item
+  -D, --deny <name>       make it an error
+  --deny-warnings         exit 1 on a warning too
+  --quiet                 list errors only
+
 Codemods:
   --codemod-radix         migrate to unify "@radix-ui/react-*" imports to "radix-ui"
   --codemod-camel-to-kebab rename camelCase filenames to kebab-case and update all import paths (default: false)
@@ -54,8 +68,9 @@ const parse: typeof parseArgs = (config) => {
 
 const main = async () => {
   try {
-    const { positionals, values } = parse({
+    const { positionals, tokens, values } = parse({
       allowPositionals: true,
+      tokens: true,
       options: {
         output: { type: "string", short: "o", default: "public/r" },
         cwd: { type: "string", short: "c" },
@@ -75,6 +90,11 @@ const main = async () => {
           short: "r",
           default: false,
         },
+        allow: { type: "string", short: "A" },
+        deny: { type: "string", short: "D" },
+        "deny-warnings": { type: "boolean" },
+        quiet: { type: "boolean" },
+        warn: { type: "string", short: "W" },
         "codemod-radix": { type: "boolean" },
         "codemod-camel-to-kebab": { type: "boolean" },
         "remove-prefix": { type: "string", default: "" },
@@ -93,6 +113,8 @@ const main = async () => {
         process.exit(0)
       }
     }
+
+    const levels = readLevels(tokens)
 
     const cwd = path.resolve(values.cwd ?? process.cwd())
 
@@ -125,10 +147,15 @@ const main = async () => {
       registryFiles,
     })
 
-    const failed = [] as string[]
-
     const inputRegistryItems =
       inputRegistry.items?.map((item: { name?: string }) => item.name) || []
+
+    if (!registryFiles.length && !inputRegistryItems.length) {
+      throw new Error("No components found to build the registry from!")
+    }
+
+    const problems = [] as { level: "error" | "warning"; message: string }[]
+    const failed = [] as string[]
 
     const outputRegistry = {
       ...inputRegistry,
@@ -137,6 +164,21 @@ const main = async () => {
 
     // ~ Build registry-item for each file in the registry
     for (const filepath of [...registryFiles, ...inputRegistryItems]) {
+      const itemName = transformer({ cwd, aliases, filepath }).name
+      // ~ Skip an item that already failed, so its problems are listed once
+      if (failed.includes(filepath) || failed.includes(itemName)) continue
+
+      let hasError = false
+      const report = (check: Check, message: string) => {
+        const level = levels[check]
+        if (level === "allow") return
+        problems.push({
+          level,
+          message: `${filepath}: ${level} ${check}: ${message}`,
+        })
+        hasError ||= level === "error"
+      }
+
       try {
         // ~ Skip if the filename is already in the output registry items
         if (
@@ -179,23 +221,26 @@ const main = async () => {
         })
 
         resolvedData.missing.forEach(
-          (entry: { import: string; resolved: string }) =>
-            console.warn(
-              yellow(
-                entry.resolved === entry.import
-                  ? `- ${filepath}: skipped "${entry.import}", which does not exist`
-                  : `- ${filepath}: skipped "${entry.import}", it resolves to ${entry.resolved}, which does not exist`,
-              ),
+          (entry: { from: string; import: string; resolved: string }) =>
+            report(
+              "missing-import",
+              `"${entry.import}" in ${entry.from} resolves to ${entry.resolved}, which does not exist`,
             ),
         )
 
-        // ~ Skip an item whose every source file is missing, so the build warns instead of failing.
+        // ~ An item with no source file left cannot be written, whatever the level.
         if (existingConfig?.files?.length && !resolvedData.files.length) {
-          console.warn(
-            yellow(`- ${filepath}: skipped, none of its source files exist`),
+          report(
+            "missing-file",
+            `none of its files in registry.json exist: ${resolvedData.missingFiles.join(", ")}`,
           )
+          if (hasError) failed.push(itemName)
           continue
         }
+
+        resolvedData.missingFiles.forEach((file) =>
+          report("missing-file", `"${file}" in registry.json does not exist`),
+        )
 
         const extend = {
           dependencies: [
@@ -375,6 +420,15 @@ const main = async () => {
             {} as Record<string, any>,
           )
 
+        schemaProblems(registryItem).forEach((message) =>
+          report("invalid-item", message),
+        )
+
+        if (hasError) {
+          failed.push(itemName)
+          continue
+        }
+
         const registryItemPath = path.resolve(
           cwd,
           values.output,
@@ -419,11 +473,6 @@ const main = async () => {
           }   ${path.relative(process.cwd(), registryItemPath)}`,
         )
 
-        // ~ Warn on a built item that misses the shadcn schema, before it is written
-        itemWarnings(registryItem.name, registryItem).forEach((warning) =>
-          console.warn(yellow(`- ${warning}`)),
-        )
-
         // ~ Create necessary directories and write registry item files
         await fs.promises.mkdir(path.dirname(registryItemPath), {
           recursive: true,
@@ -438,7 +487,11 @@ const main = async () => {
         delete registryItem.$schema
         outputRegistry.items.push(registryItem)
       } catch (err: any) {
-        failed.push(filepath + ": " + err.message)
+        failed.push(itemName)
+        problems.push({
+          level: "error",
+          message: `${filepath}: error: ${err.message}`,
+        })
         continue
       }
     }
@@ -456,6 +509,9 @@ const main = async () => {
         return typeOrder.indexOf(a.type) - typeOrder.indexOf(b.type)
       })
 
+    await fs.promises.mkdir(path.resolve(cwd, values.output), {
+      recursive: true,
+    })
     await fs.promises.writeFile(
       path.resolve(cwd, values.output, "registry.json"),
       JSON.stringify(outputRegistry, null, 2) + "\n",
@@ -479,16 +535,22 @@ const main = async () => {
     console.log(
       `\n- Master (shadcn-compatible) "registry.json" file created at: ${green(path.relative(process.cwd(), path.resolve(cwd, values.output, "registry.json")))} with ${
         outputRegistry.items.length
-      } items`,
+      } items${failed.length ? `, ${failed.length} left out for an error` : ""}`,
     )
 
-    // ~ Log failed files
-    if (failed.length) {
-      console.log()
-      failed.forEach((file) => console.error(`\x1b[31m- ${file}\x1b[0m`))
-    }
+    // ~ Log each problem, then count them all
+    console.log()
+    problems.forEach(({ level, message }) => {
+      if (level === "error") console.error(red(`- ${message}`))
+      else if (!values.quiet) console.warn(yellow(`- ${message}`))
+    })
+    const errors = problems.filter(({ level }) => level === "error").length
+    const warnings = problems.length - errors
+    console.log(
+      `Found ${warnings} warning${warnings === 1 ? "" : "s"} and ${errors} error${errors === 1 ? "" : "s"}.`,
+    )
 
-    process.exit(failed.length ? 1 : 0)
+    process.exit(errors || (values["deny-warnings"] && warnings) ? 1 : 0)
   } catch (err: any) {
     console.error(helpMessage)
     console.error(`\n${err.message}\n`)

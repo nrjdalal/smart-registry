@@ -3,6 +3,20 @@ import path from "node:path"
 import { regex } from "@/constants/regex"
 import { listFiles } from "@/utils/files"
 import { transformer, type Declared } from "@/utils/transformer"
+import { escapePath } from "tinyglobby"
+
+// ~ Prefer the file of that very name, so "button" is button.tsx and not button.test.tsx.
+const pickFile = (files: string[], current: string) => {
+  const named = (name: string) =>
+    files.find((file) => file.replace(/\.[^/.]+$/, "") === name)
+  return (
+    named(current) ||
+    named(`${current}/index`) ||
+    files.find((file) => file.startsWith(current + ".")) ||
+    files.find((file) => file.startsWith(current + "/index")) ||
+    current
+  )
+}
 
 export const resolveAliasedImport = async ({
   cwd,
@@ -13,22 +27,15 @@ export const resolveAliasedImport = async ({
   aliases: Record<string, string>
   current: string
 }) => {
-  current = current.replace(
-    new RegExp(
-      `^${Object.keys(aliases).find((alias) => current.startsWith(alias.replace(/\.\//g, "").replace(/\.\.\//g, "")))}`,
-    ),
-    aliases[
-      Object.keys(aliases).find((alias) =>
-        current.startsWith(alias.replace(/\.\//g, "").replace(/\.\.\//g, "")),
-      ) as string
-    ],
+  const alias = Object.keys(aliases).find((alias) =>
+    current.startsWith(alias.replace(/\.\//g, "").replace(/\.\.\//g, "")),
   )
+  if (alias && current.startsWith(alias)) {
+    current = aliases[alias] + current.slice(alias.length)
+  }
   current = current.replace(/^\.\//g, "")
-  const files = await listFiles({ cwd, patterns: current })
-  current =
-    files.find((file) => file.startsWith(current + ".")) ||
-    files.find((file) => file.startsWith(current + "/index")) ||
-    current
+  const files = await listFiles({ cwd, patterns: escapePath(current) })
+  current = pickFile(files, current)
   return current.replace(cwd + "/", "")
 }
 
@@ -41,16 +48,25 @@ export const resolveRelativeImport = async ({
   filepath: string
   current: string
 }) => {
-  current = path.relative(
-    cwd,
-    path.resolve(cwd, path.dirname(filepath as string), current),
-  )
-  const files = await listFiles({ cwd, patterns: current })
-  current =
-    files.find((file) => file.startsWith(current + ".")) ||
-    files.find((file) => file.startsWith(current + "/index")) ||
-    current
+  // ~ The glob reads and returns "/" on every system.
+  current = path
+    .relative(cwd, path.resolve(cwd, path.dirname(filepath as string), current))
+    .replaceAll(path.sep, "/")
+  const files = await listFiles({ cwd, patterns: escapePath(current) })
+  current = pickFile(files, current)
   return current.replace(cwd + "/", "")
+}
+
+// ~ Import text in a comment, a string or a template literal is not an import of the file.
+const isText = (content: string, index: number, statement: string) => {
+  const keyword = statement
+    .replace(/['"][^'"]+['"]$/, "")
+    .search(/\bimport\b(?![\s\S]*\bimport\b)/)
+  const before = content.slice(0, index + keyword)
+  const startsStatement = /(^|\n|;|\*\/)[^\S\n]*$/.test(before)
+  const inComment = before.lastIndexOf("/*") > before.lastIndexOf("*/")
+  const inTemplate = (before.match(/(?<!\\)`/g)?.length ?? 0) % 2 === 1
+  return !startsStatement || inComment || inTemplate
 }
 
 export const typeResolver = async ({
@@ -70,7 +86,7 @@ export const typeResolver = async ({
     dependencies: [] as string[],
     devDependencies: [] as string[],
     files: [] as string[],
-    missing: [] as { import: string; resolved: string }[],
+    missing: [] as { from: string; import: string; resolved: string }[],
     transformations: {} as Record<string, any>,
   }
 
@@ -80,15 +96,21 @@ export const typeResolver = async ({
       (name) => target === `components/ui/${name}.tsx`,
     )
 
-  let imports: string[] = content.match(regex.imports) || []
-  if (!imports.length) return data
+  // ~ Such a file needs no local copy, so its import is not a missing one.
+  const absentFromRegistry = (current: string) => {
+    const file = transformer({
+      cwd,
+      aliases,
+      filepath: `${current}.tsx`,
+      declared,
+    })
+    return fromRegistry(file.target) && file
+  }
 
-  imports = imports.map(
-    (statement) =>
-      statement.match(/['"](.*)['"]/)?.[1].replace(/\/\//g, "/") as string,
-  )
-
-  for (let current of imports) {
+  for (const { 0: statement, index } of content.matchAll(regex.imports)) {
+    let current = statement
+      .match(/['"](.*)['"]/)?.[1]
+      .replace(/\/\//g, "/") as string
     let orignal = current
 
     const isAliased = Object.keys(aliases).some((alias) =>
@@ -99,7 +121,17 @@ export const typeResolver = async ({
       current = await resolveAliasedImport({ cwd, aliases, current })
       // ~ Skip an aliased import whose target does not exist, so one broken path does not fail the item.
       if (!fs.existsSync(path.resolve(cwd, current))) {
-        data.missing.push({ import: orignal, resolved: current })
+        if (isText(content, index, statement)) continue
+        const absent = absentFromRegistry(current)
+        if (absent) {
+          data.transformations[orignal] = absent
+          continue
+        }
+        data.missing.push({
+          from: filepath,
+          import: orignal,
+          resolved: current,
+        })
         continue
       }
       data.transformations[orignal] = transformer({
@@ -114,7 +146,17 @@ export const typeResolver = async ({
       current = await resolveRelativeImport({ cwd, filepath, current })
       // ~ Skip a relative import whose target does not exist, so one broken path does not fail the item.
       if (!fs.existsSync(path.resolve(cwd, current))) {
-        data.missing.push({ import: orignal, resolved: current })
+        if (isText(content, index, statement)) continue
+        const absent = absentFromRegistry(current)
+        if (absent) {
+          data.transformations[orignal] = absent
+          continue
+        }
+        data.missing.push({
+          from: filepath,
+          import: orignal,
+          resolved: current,
+        })
         continue
       }
       data.transformations[orignal] = transformer({
