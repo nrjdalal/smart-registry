@@ -993,67 +993,60 @@ test("renames a file to kebab-case and follows its imports and re-exports", asyn
   )
 })
 
-const buildCard = async (utils, args = []) => {
-  const dir = makeFixture(
-    {
-      "components/card.tsx": `import { cn } from "@/${utils.path.replace(".ts", "")}"\nexport const Card = () => cn()\n`,
-      [utils.path]:
-        'import { clsx } from "clsx"\nimport { twMerge } from "tailwind-merge"\nexport const cn = (...inputs) => twMerge(clsx(inputs))\n',
-    },
-    {
-      $schema: "https://ui.shadcn.com/schema/registry.json",
-      name: "test",
-      homepage: "https://example.com",
-      items: [
-        {
-          name: "card",
-          type: "registry:component",
-          files: [
-            { path: "components/card.tsx", type: "registry:component" },
-            { type: "registry:lib", ...utils },
-          ],
-        },
-      ],
-    },
-  )
-  const { code, stderr } = await runCli([
-    ...["-c", dir, "-o", "public/r", "-r"],
-    ...args,
-  ])
-  assert.equal(code, 0, `expected exit 0, got ${code}: ${stderr}`)
-  const { files, dependencies = [] } = readItem(dir, "card")
-  return {
-    targets: files.map((file) => file.target),
-    dependencies,
-    card: files.find((file) => file.path === "components/card.tsx").content,
-  }
-}
+const card = "components/card.tsx"
+const packages = ["clsx", "tailwind-merge"]
+const [plain, newYork] = ["lib/utils.ts", "registry/new-york/lib/utils.ts"]
 
-for (const utils of [
-  { path: "lib/utils.ts", target: "~/lib/utils.ts" },
-  { path: "lib/utils.ts", target: "src/lib/utils.ts" },
-  { path: "lib/utils.ts", target: "./lib/utils.ts" },
-  { path: "lib/utils.ts", target: "@lib/utils.ts" },
-  { path: "registry/new-york/lib/utils.ts", target: "lib/utils.ts" },
+for (const [utils, target, args, targets, dependencies, from] of [
+  [plain, "~/lib/utils.ts", [], [card], [], "@/lib/utils"],
+  [plain, "src/lib/utils.ts", [], [card], [], "@/lib/utils"],
+  [plain, "./lib/utils.ts", [], [card], [], "@/./lib/utils"],
+  [plain, "@lib/utils.ts", [], [card], [], "@/lib/utils"],
+  [newYork, "lib/utils.ts", [], [card], [], "@/lib/utils"],
+  [plain, "lib/cn.ts", [], [card, "lib/cn.ts"], packages, "@/lib/cn"],
+  [
+    plain,
+    "~/lib/utils.ts",
+    ["-u"],
+    [card, "~/lib/utils.ts"],
+    packages,
+    "@/lib/utils",
+  ],
 ]) {
-  test(`leaves out ${utils.path} with the target ${utils.target}, and its packages`, async () => {
-    const { targets, dependencies } = await buildCard(utils)
-    assert.deepEqual(targets, ["components/card.tsx"])
-    assert.deepEqual(dependencies, [])
+  test(`${targets.length > 1 ? "keeps" : "leaves out"} ${utils} with the target ${target} (${args.join(" ") || "no flags"})`, async () => {
+    const dir = makeFixture(
+      {
+        [card]: `import { cn } from "@/${utils.replace(".ts", "")}"\nexport const Card = () => cn()\n`,
+        [utils]:
+          'import { clsx } from "clsx"\nimport { twMerge } from "tailwind-merge"\nexport const cn = (...inputs) => twMerge(clsx(inputs))\n',
+      },
+      {
+        $schema: "https://ui.shadcn.com/schema/registry.json",
+        name: "test",
+        homepage: "https://example.com",
+        items: [
+          {
+            name: "card",
+            type: "registry:component",
+            files: [
+              { path: card, type: "registry:component" },
+              { path: utils, type: "registry:lib", target },
+            ],
+          },
+        ],
+      },
+    )
+    const flags = ["-c", dir, "-o", "public/r", "-r", ...args]
+    const { code, stderr } = await runCli(flags)
+    assert.equal(code, 0, `expected exit 0, got ${code}: ${stderr}`)
+    const item = readItem(dir, "card")
+    assert.deepEqual(
+      {
+        targets: item.files.map((file) => file.target),
+        dependencies: item.dependencies ?? [],
+        from: item.files[0].content.match(/from "(.*)"/)[1],
+      },
+      { targets, dependencies, from },
+    )
   })
 }
-
-test("keeps the utils file and its packages with -u", async () => {
-  const utils = { path: "lib/utils.ts", target: "~/lib/utils.ts" }
-  const { targets, dependencies } = await buildCard(utils, ["-u"])
-  assert.deepEqual(targets, ["components/card.tsx", "~/lib/utils.ts"])
-  assert.deepEqual(dependencies, ["clsx", "tailwind-merge"])
-})
-
-test("keeps a utils file that moves to another place, and its packages", async () => {
-  const utils = { path: "lib/utils.ts", target: "lib/helpers/cn.ts" }
-  const { targets, dependencies, card } = await buildCard(utils)
-  assert.deepEqual(targets, ["components/card.tsx", "lib/helpers/cn.ts"])
-  assert.deepEqual(dependencies, ["clsx", "tailwind-merge"])
-  assert.ok(card.includes('"@/lib/helpers/cn"'), card)
-})
