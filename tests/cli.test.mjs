@@ -600,6 +600,7 @@ test("lists an item with no name and still builds the others", async () => {
   ])
   assert.equal(warned.code, 0)
   assert.equal(lastLine(warned.stdout), "Found 1 warning and 0 errors.")
+  assert.match(warned.stderr, /item 2 in registry\.json: warning invalid-item/)
 })
 
 test("lists each broken file of one name", async () => {
@@ -700,6 +701,11 @@ test("counts one schema fault once and names a wrong registryDependencies", asyn
           registryDependencies: "button",
           files: [{ path: "components/box.tsx" }],
         },
+        {
+          name: "map",
+          registryDependencies: { button: 1 },
+          files: [{ path: "components/box.tsx" }],
+        },
       ],
     },
   )
@@ -710,5 +716,9 @@ test("counts one schema fault once and names a wrong registryDependencies", asyn
     stderr,
     /text: error invalid-item: \/registryDependencies must be array/,
   )
-  assert.equal(lastLine(stdout), "Found 0 warnings and 2 errors.")
+  assert.match(
+    stderr,
+    /map: error invalid-item: \/registryDependencies must be array/,
+  )
+  assert.equal(lastLine(stdout), "Found 0 warnings and 3 errors.")
 })
