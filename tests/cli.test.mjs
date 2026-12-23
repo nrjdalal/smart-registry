@@ -452,3 +452,31 @@ test("reads a broken relative import as missing-import", async () => {
   assert.equal(code, 0)
   assert.deepEqual(written(dir), ["box"])
 })
+
+test("resolves an import to the file of that very name, not to its test", async () => {
+  const dir = makeFixture(
+    {
+      "components/ui/button.test.tsx":
+        'import { Button } from "./button"\nexport const test = Button\n',
+      "components/ui/button.tsx": "export const Button = null\n",
+      "components/ui/card.test.tsx": "export const test = null\n",
+      "components/ui/card/index.test.tsx": "export const test = null\n",
+      "components/ui/card/index.tsx": "export const Card = null\n",
+      "components/box.tsx":
+        'import { Button } from "@/components/ui/button"\nimport { Card } from "./ui/card"\nexport const box = [Button, Card]\n',
+    },
+    { items: [{ name: "box", files: [{ path: "components/box.tsx" }] }] },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 0, stderr)
+  const { files } = readItem(dir, "box")
+  assert.deepEqual(files.map((file) => file.path).sort(), [
+    "components/box.tsx",
+    "components/ui/button.tsx",
+    "components/ui/card/index.tsx",
+  ])
+  assert.match(
+    files.find((file) => file.path === "components/box.tsx").content,
+    /"@\/components\/ui\/button"\nimport { Card } from "@\/components\/ui\/card"/,
+  )
+})
