@@ -879,3 +879,26 @@ test("counts one schema fault once and names a wrong registryDependencies", asyn
   )
   assert.equal(lastLine(stdout), "Found 0 warnings and 3 errors.")
 })
+
+test("lists every problem of a long list through a pipe", async () => {
+  const theme = Object.fromEntries(
+    Array.from({ length: 3000 }, (_, i) => [`${"long-".repeat(40)}${i}`, i]),
+  )
+  const dir = makeFixture(
+    { "components/box.tsx": "export const box = null\n" },
+    {
+      items: [
+        {
+          name: "box",
+          files: [{ path: "components/box.tsx" }],
+          cssVars: { theme },
+        },
+      ],
+    },
+  )
+  const { code, stdout, stderr } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 1)
+  const count = Number(lastLine(stdout).match(/and (\d+) errors/)[1])
+  assert.ok(count >= 3000, lastLine(stdout))
+  assert.equal(stderr.match(/error invalid-item/g).length, count)
+})

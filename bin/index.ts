@@ -567,7 +567,8 @@ const main = async () => {
       `Found ${warnings} warning${warnings === 1 ? "" : "s"} and ${errors} error${errors === 1 ? "" : "s"}.`,
     )
 
-    process.exit(errors || (values["deny-warnings"] && warnings) ? 1 : 0)
+    // ~ No process.exit here: it drops the end of a long list that still waits in a pipe
+    process.exitCode = errors || (values["deny-warnings"] && warnings) ? 1 : 0
   } catch (err: any) {
     console.error(helpMessage)
     console.error(`\n${err.message}\n`)
