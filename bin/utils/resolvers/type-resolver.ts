@@ -5,6 +5,19 @@ import { listFiles } from "@/utils/files"
 import { transformer } from "@/utils/transformer"
 import { escapePath } from "tinyglobby"
 
+// ~ Prefer the file of that very name, so "button" is button.tsx and not button.test.tsx.
+const pickFile = (files: string[], current: string) => {
+  const named = (name: string) =>
+    files.find((file) => file.replace(/\.[^/.]+$/, "") === name)
+  return (
+    named(current) ||
+    named(`${current}/index`) ||
+    files.find((file) => file.startsWith(current + ".")) ||
+    files.find((file) => file.startsWith(current + "/index")) ||
+    current
+  )
+}
+
 export const resolveAliasedImport = async ({
   cwd,
   current,
@@ -22,10 +35,7 @@ export const resolveAliasedImport = async ({
   }
   current = current.replace(/^\.\//g, "")
   const files = await listFiles({ cwd, patterns: escapePath(current) })
-  current =
-    files.find((file) => file.startsWith(current + ".")) ||
-    files.find((file) => file.startsWith(current + "/index")) ||
-    current
+  current = pickFile(files, current)
   return current.replace(cwd + "/", "")
 }
 
@@ -43,10 +53,7 @@ export const resolveRelativeImport = async ({
     path.resolve(cwd, path.dirname(filepath as string), current),
   )
   const files = await listFiles({ cwd, patterns: escapePath(current) })
-  current =
-    files.find((file) => file.startsWith(current + ".")) ||
-    files.find((file) => file.startsWith(current + "/index")) ||
-    current
+  current = pickFile(files, current)
   return current.replace(cwd + "/", "")
 }
 
