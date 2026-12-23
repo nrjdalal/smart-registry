@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -959,3 +960,35 @@ for (const good of ["theme.v2", "theme"]) {
     )
   })
 }
+
+test("renames a file to kebab-case and follows its imports and re-exports", async () => {
+  const code = (name) =>
+    [
+      `import { a } from "./${name}"`,
+      `import type { B } from "./${name}"`,
+      `export * from "./${name}"`,
+      `export { a as c } from "./${name}"`,
+      `export type { B as D } from "./${name}"`,
+      "export const e: B = a",
+      "",
+    ].join("\n")
+  const dir = fs.realpathSync.native(
+    makeFixture({
+      "src/useThing.ts": 'export type B = string\nexport const a: B = "a"\n',
+      "src/index.ts": code("useThing"),
+    }),
+  )
+  // ~ The codemod renames with "git mv" in the current folder, so git needs its long path on Windows.
+  execFileSync("git", ["init", "-q"], { cwd: dir })
+  execFileSync("git", ["add", "."], { cwd: dir })
+  const run = await runCli(["--codemod-camel-to-kebab"], { cwd: dir })
+  assert.equal(run.code, 0, run.stderr)
+  assert.deepEqual(fs.readdirSync(path.join(dir, "src")).sort(), [
+    "index.ts",
+    "use-thing.ts",
+  ])
+  assert.equal(
+    fs.readFileSync(path.join(dir, "src/index.ts"), "utf8"),
+    code("use-thing"),
+  )
+})
