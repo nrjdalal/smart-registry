@@ -370,9 +370,7 @@ const main = async () => {
                 file.target !== "lib/utils.ts" &&
                 !(
                   isUtils(file) &&
-                  path.posix.normalize(
-                    read(file.path, existingConfig).import,
-                  ) === "@/lib/utils"
+                  read(file.path, existingConfig).import === "@/lib/utils"
                 ),
             )
             // ~ A utils file that moved to another place still needs its packages
