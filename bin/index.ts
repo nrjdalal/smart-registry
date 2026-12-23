@@ -147,15 +147,37 @@ const main = async () => {
       registryFiles,
     })
 
-    const inputRegistryItems =
-      inputRegistry.items?.map((item: { name?: string }) => item.name) || []
-
-    if (!registryFiles.length && !inputRegistryItems.length) {
+    if (!registryFiles.length && !inputRegistry.items?.length) {
       throw new Error("No components found to build the registry from!")
     }
 
     const problems = [] as { level: "error" | "warning"; message: string }[]
     const failed = [] as string[]
+
+    // ~ List a problem at its check's level, and say if it is an error
+    const addProblem = (subject: string, check: Check, message: string) => {
+      const level = levels[check]
+      if (level === "allow") return false
+      problems.push({
+        level,
+        message: `${subject}: ${level} ${check}: ${message}`,
+      })
+      return level === "error"
+    }
+
+    // ~ An item with no name has no file to be written to, whatever the level
+    inputRegistry.items = inputRegistry.items?.filter(
+      (item: { name?: string } | null, index: number) => {
+        if (item?.name && typeof item.name === "string") return true
+        const subject = `item ${index + 1} in registry.json`
+        if (addProblem(subject, "invalid-item", "it has no name"))
+          failed.push(subject)
+        return false
+      },
+    )
+
+    const inputRegistryItems =
+      inputRegistry.items?.map((item: { name: string }) => item.name) || []
 
     const outputRegistry = {
       ...inputRegistry,
@@ -165,18 +187,13 @@ const main = async () => {
     // ~ Build registry-item for each file in the registry
     for (const filepath of [...registryFiles, ...inputRegistryItems]) {
       const itemName = transformer({ cwd, aliases, filepath }).name
-      // ~ Skip an item that already failed, so its problems are listed once
-      if (failed.includes(filepath) || failed.includes(itemName)) continue
+      // ~ Skip a registry.json entry whose own file already failed, so its problems are listed once
+      if (inputRegistryItems.includes(filepath) && failed.includes(itemName))
+        continue
 
       let hasError = false
       const report = (check: Check, message: string) => {
-        const level = levels[check]
-        if (level === "allow") return
-        problems.push({
-          level,
-          message: `${filepath}: ${level} ${check}: ${message}`,
-        })
-        hasError ||= level === "error"
+        hasError = addProblem(filepath, check, message) || hasError
       }
 
       try {
@@ -271,9 +288,11 @@ const main = async () => {
                 ),
             )
             .sort(),
-          registryDependencies: [
-            ...new Set([...(existingConfig?.registryDependencies || [])]),
-          ].sort(),
+          registryDependencies: Array.isArray(
+            existingConfig?.registryDependencies,
+          )
+            ? [...new Set(existingConfig.registryDependencies)].sort()
+            : existingConfig?.registryDependencies,
         }
 
         let registryItem: Record<string, any> = {
@@ -300,7 +319,7 @@ const main = async () => {
           ...(extend.devDependencies.length && {
             devDependencies: extend.devDependencies,
           }),
-          ...(extend.registryDependencies.length && {
+          ...(extend.registryDependencies?.length && {
             registryDependencies: extend.registryDependencies,
           }),
           files: resolvedData.files.map((file) => {
