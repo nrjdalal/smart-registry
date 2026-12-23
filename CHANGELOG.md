@@ -4,7 +4,7 @@
 
 ### Breaking changes
 
-- **The exit code.** A run in which an item fails now exits with `1`, where 1.16.0 exits with `0`. An item with an error is not written, and every other item is still built. A CI step that runs `smart-registry` can turn red on the update. `-r` with no items in `registry.json` always exits with `1`.
+- **The exit code.** A run in which an item fails now exits with `1`, where 1.16.0 exits with `0`. An item with an error is not written, and every other item is still built. A CI step that runs `smart-registry` can turn red on the update. `-r` with nothing to build always exits with `1`: no items in `registry.json`, and no `:root` and `.dark` blocks in `globals.css`.
 - **The checks and their flags.** Three checks are errors by default: `invalid-item`, `missing-file` and `missing-import`. Use `-W` to list a check as a warning and still write the item, `-A` to turn it off, and `-D` to make it an error. `npx smart-registry -W all` turns all three into warnings, while an item that cannot be built stays an error. An item with none of its source files left is never written. `--deny-warnings` exits with `1` on a warning too, and `--quiet` lists errors only.
 - **Node 22.** This is now the lowest version of Node.
 
