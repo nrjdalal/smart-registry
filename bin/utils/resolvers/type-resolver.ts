@@ -2,7 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { regex } from "@/constants/regex"
 import { listFiles } from "@/utils/files"
-import { transformer } from "@/utils/transformer"
+import { transformer, type Declared } from "@/utils/transformer"
 import { escapePath } from "tinyglobby"
 
 // ~ Prefer the file of that very name, so "button" is button.tsx and not button.test.tsx.
@@ -74,11 +74,13 @@ export const typeResolver = async ({
   aliases,
   filepath,
   content,
+  declared,
 }: {
   cwd: string
   aliases: Record<string, string>
   filepath: string
   content: string
+  declared?: Declared
 }) => {
   const data = {
     dependencies: [] as string[],
@@ -86,6 +88,16 @@ export const typeResolver = async ({
     files: [] as string[],
     missing: [] as { from: string; import: string; resolved: string }[],
     transformations: {} as Record<string, any>,
+  }
+
+  // ~ A ui file the item names in registryDependencies needs no local copy, so its import is not a missing one.
+  const absentFromRegistry = (current: string) => {
+    const file = transformer({ cwd, aliases, filepath: `${current}.tsx` })
+    return (
+      declared?.registryDependencies?.some(
+        (name) => file.target === `components/ui/${name}.tsx`,
+      ) && file
+    )
   }
 
   for (const { 0: statement, index } of content.matchAll(regex.imports)) {
@@ -103,6 +115,11 @@ export const typeResolver = async ({
       // ~ Skip an aliased import whose target does not exist, so one broken path does not fail the item.
       if (!fs.existsSync(path.resolve(cwd, current))) {
         if (isText(content, index, statement)) continue
+        const absent = absentFromRegistry(current)
+        if (absent) {
+          data.transformations[orignal] = absent
+          continue
+        }
         data.missing.push({
           from: filepath,
           import: orignal,
@@ -118,6 +135,13 @@ export const typeResolver = async ({
       data.files.push(current)
     } else if (current.startsWith(".")) {
       current = await resolveRelativeImport({ cwd, filepath, current })
+      if (!fs.existsSync(path.resolve(cwd, current))) {
+        const absent = absentFromRegistry(current)
+        if (absent) {
+          data.transformations[orignal] = absent
+          continue
+        }
+      }
       data.transformations[orignal] = transformer({
         cwd,
         aliases,

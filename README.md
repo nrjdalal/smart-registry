@@ -371,6 +371,8 @@ registry/
 }
 ```
 
+You need no local copy of a `ui` file named in `registryDependencies`: `shadcn add` installs it from that registry.
+
 <details><summary>Generated public/r/dialog.json</summary><br/>
 
 ```diff
