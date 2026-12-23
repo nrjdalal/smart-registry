@@ -2,8 +2,6 @@ import registryItemSchema from "@/schemas/registry-item.json"
 import type { ValidateFunction } from "ajv"
 import Ajv from "ajv"
 
-const REGISTRY_ITEM_URL = "https://ui.shadcn.com/schema/registry-item.json"
-
 let validateItem: ValidateFunction | null = null
 
 const validateItemSchema = (item: Record<string, any>) => {
@@ -11,7 +9,6 @@ const validateItemSchema = (item: Record<string, any>) => {
     const ajv = new Ajv({ allErrors: true, strict: false })
     const itemSchema = { ...(registryItemSchema as Record<string, any>) }
     delete itemSchema.$schema
-    ajv.addSchema(itemSchema, REGISTRY_ITEM_URL)
     validateItem = ajv.compile(itemSchema)
   }
   return validateItem(item)
