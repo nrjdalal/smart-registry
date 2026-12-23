@@ -30,11 +30,12 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsup",
-    "cli": "tsup && node dist/bin/index.js",
-    "dev": "tsup --watch",
+    "build": "tsdown",
+    "cli": "tsdown && node dist/bin/index.js",
+    "dev": "tsdown --watch",
     "prepare": "npx simple-git-hooks",
-    "test": "bash scripts/test.sh"
+    "test": "bash scripts/test.sh",
+    "test:unit": "node --test \"tests/**/*.test.mjs\""
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged",
@@ -56,8 +57,9 @@
     "semi": false
   },
   "dependencies": {
-    "@antfu/ni": "^24.3.0",
-    "execa": "^9.5.2",
+    "@antfu/ni": "^30.6.0",
+    "ajv": "^8.20.0",
+    "execa": "^10.0.0",
     "strip-json-comments": "^5.0.1",
     "tinyglobby": "^0.2.12",
     "yoctocolors": "^2.1.1"
@@ -66,12 +68,15 @@
     "@commitlint/cli": "^19.6.0",
     "@commitlint/config-conventional": "^19.6.0",
     "@ianvs/prettier-plugin-sort-imports": "^4.4.0",
-    "@types/node": "^22.10.1",
+    "@types/node": "^26.6.12",
     "lint-staged": "^15.2.10",
     "prettier": "^3.4.2",
     "simple-git-hooks": "^2.11.1",
     "sort-package-json": "^2.14.0",
-    "tsup": "^8.3.5",
-    "typescript": "^5.7.2"
+    "tsdown": "^0.23.11",
+    "typescript": "^7.1.2"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

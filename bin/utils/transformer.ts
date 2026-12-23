@@ -1,5 +1,9 @@
 import path from "node:path"
 
+export type Declared = {
+  registryDependencies?: string[]
+}
+
 export const transformer = ({
   cwd,
   aliases,
