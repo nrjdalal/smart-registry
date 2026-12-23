@@ -177,7 +177,7 @@ npx smart-registry path/to/file.ext path/to/directory ... --output json --cwd ap
 
 ### Errors and Warnings
 
-One broken item does not stop the build. Every other item is still built, every problem is listed, and the last line counts them. The exit code is `1` on any error, and an item with an error is not written.
+One broken item does not stop the build. Every other item is still built, every problem is listed, and the last line counts them. The exit code is `1` on any error, and an item with an error is not written. If you come from 1.x, read the [changelog](CHANGELOG.md) first.
 
 | Problem                                                                      | Default | Warn, and still write the item | Turn off            |
 | ---------------------------------------------------------------------------- | ------- | ------------------------------ | ------------------- |
@@ -222,6 +222,8 @@ public/
 ## Extending Properties
 
 You can add/extend the generated `public/r/registry.json` and `public/r/<registry-item>.json` files by creating a `registry.json` file in the root of your project. The properties in this file will be merged with the generated properties.
+
+A file's declared `target` is kept, and an import of that file follows it when the target is a plain path such as `lib/m.json`; a target starting with `~` or `@` keeps the guessed import. A leading `src/` is dropped from that import, since `@/` already points into `src/` in an app that has one. An import keeps a `.json` or `.css` extension and drops only a JS or TS one. A declared `target` of `lib/utils.ts` is left out of a multi-file item unless `--with-utils` is set.
 
 We will consider the dialog component with the following directory structure to demonstrate the extension of properties.
 
@@ -375,7 +377,7 @@ registry/
 }
 ```
 
-You need no local copy of a `ui` file named in `registryDependencies`: `shadcn add` installs it from that registry.
+A `ui` file that is only imported and is named in `registryDependencies` is not copied into the item, and its own imports and packages are not read; `shadcn add` installs it from that registry. You need no local copy of it.
 
 <details><summary>Generated public/r/dialog.json</summary><br/>
 

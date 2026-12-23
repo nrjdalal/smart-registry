@@ -329,12 +329,14 @@ const main = async () => {
                     cwd,
                     aliases,
                     filepath: file,
+                    declared: existingConfig,
                   }).type || "registry:file",
               target:
                 transformer({
                   cwd,
                   aliases,
                   filepath: file,
+                  declared: existingConfig,
                 }).target || file,
               content: resolvedData.content[file],
               path: file,

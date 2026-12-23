@@ -139,15 +139,24 @@ export const typeResolver = async ({
     transformations: {} as Record<string, any>,
   }
 
-  // ~ A ui file the item names in registryDependencies needs no local copy, so its import is not a missing one.
-  const absentFromRegistry = (current: string) => {
-    const file = transformer({ cwd, aliases, filepath: `${current}.tsx` })
+  // ~ A ui file the item names in registryDependencies comes from that registry, so it is not inlined.
+  const fromRegistry = (target: string) => {
     const names = declared?.registryDependencies
     return (
       Array.isArray(names) &&
-      names.some((name) => file.target === `components/ui/${name}.tsx`) &&
-      file
+      names.some((name) => target === `components/ui/${name}.tsx`)
     )
+  }
+
+  // ~ Such a file needs no local copy, so its import is not a missing one.
+  const absentFromRegistry = (current: string) => {
+    const file = transformer({
+      cwd,
+      aliases,
+      filepath: `${current}.tsx`,
+      declared,
+    })
+    return fromRegistry(file.target) && file
   }
 
   for (const { 0: statement, index } of content.matchAll(regex.imports)) {
@@ -183,8 +192,10 @@ export const typeResolver = async ({
         cwd,
         aliases,
         filepath: current,
+        declared,
       })
-      data.files.push(current)
+      if (!fromRegistry(data.transformations[orignal].target))
+        data.files.push(current)
     } else {
       const packageJsonPath = path.resolve(cwd, "package.json")
       let devDependencies: Record<string, string> = {}
