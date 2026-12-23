@@ -217,6 +217,7 @@ const main = async () => {
               (file: { path: string }) => file.path,
             ) || []),
           ],
+          declared: existingConfig,
         })
 
         resolvedData.missing.forEach(

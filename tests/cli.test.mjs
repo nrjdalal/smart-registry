@@ -493,3 +493,52 @@ test("resolves an import to the file of that very name", async () => {
     ],
   )
 })
+
+test("asks for no local copy of a registryDependencies file", async () => {
+  const files = {
+    "components/box.tsx":
+      'import { Button } from "@/components/ui/button"\nimport { Card } from "./ui/card"\nexport const box = [Button, Card]\n',
+  }
+  const item = {
+    name: "box",
+    registryDependencies: ["button", "card"],
+    files: [{ path: "components/box.tsx" }],
+  }
+  const dir = makeFixture(files, { items: [item] })
+  const { code, stdout, stderr } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 0, stderr)
+  assert.equal(lastLine(stdout), "Found 0 warnings and 0 errors.")
+  const [box] = readItem(dir, "box").files
+  assert.match(box.content, /"@\/components\/ui\/button"/)
+  assert.match(box.content, /"@\/components\/ui\/card"/)
+})
+
+test("still reports a missing ui file that registryDependencies does not name", async () => {
+  for (const [name, dependency] of [
+    ["input", "button"],
+    ["button-group", "button"],
+    ["button", "button-group"],
+  ]) {
+    const dir = makeFixture(
+      {
+        "components/box.tsx": `import { X } from "@/components/ui/${name}"\nexport const box = X\n`,
+      },
+      {
+        items: [
+          {
+            name: "box",
+            registryDependencies: [dependency],
+            files: [{ path: "components/box.tsx" }],
+          },
+        ],
+      },
+    )
+    const { code, stdout, stderr } = await runCli(["-c", dir, "-r"])
+    assert.equal(code, 1)
+    assert.ok(
+      stderr.includes(`error missing-import: "@/components/ui/${name}"`),
+      stderr,
+    )
+    assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.")
+  }
+})
