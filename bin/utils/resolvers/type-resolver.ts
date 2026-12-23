@@ -48,10 +48,10 @@ export const resolveRelativeImport = async ({
   filepath: string
   current: string
 }) => {
-  current = path.relative(
-    cwd,
-    path.resolve(cwd, path.dirname(filepath as string), current),
-  )
+  // ~ The glob reads and returns "/" on every system.
+  current = path
+    .relative(cwd, path.resolve(cwd, path.dirname(filepath as string), current))
+    .replaceAll(path.sep, "/")
   const files = await listFiles({ cwd, patterns: escapePath(current) })
   current = pickFile(files, current)
   return current.replace(cwd + "/", "")
