@@ -304,7 +304,7 @@ const main = async () => {
           ...(extend.devDependencies.length && {
             devDependencies: extend.devDependencies,
           }),
-          ...(extend.registryDependencies?.length && {
+          ...(extend.registryDependencies && {
             registryDependencies: extend.registryDependencies,
           }),
           files: resolvedData.files.map((file) => {
