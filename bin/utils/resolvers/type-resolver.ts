@@ -5,11 +5,14 @@ import { listFiles } from "@/utils/files"
 import { transformer, type Declared } from "@/utils/transformer"
 import { escapePath } from "tinyglobby"
 
-// ~ Prefer the file of that very name, so "button" is button.tsx and not button.test.tsx.
+// ~ Prefer the file of that very name, so "button" is button.tsx and not button.test.tsx or button.css.
 const pickFile = (files: string[], current: string) => {
-  const named = (name: string) =>
-    files.find((file) => file.replace(/\.[^/.]+$/, "") === name)
+  const named = (name: string) => {
+    const same = files.filter((file) => file.replace(/\.[^/.]+$/, "") === name)
+    return same.find((file) => /\.[cm]?[jt]sx?$/.test(file)) || same[0]
+  }
   return (
+    files.find((file) => file === current) ||
     named(current) ||
     named(`${current}/index`) ||
     files.find((file) => file.startsWith(current + ".")) ||
@@ -57,16 +60,62 @@ export const resolveRelativeImport = async ({
   return current.replace(cwd + "/", "")
 }
 
-// ~ Import text in a comment, a string or a template literal is not an import of the file.
+// ~ The end of the comment, string, template or regex that opens at "at". One that never closes is none.
+const endOfText = (content: string, at: number): number | undefined => {
+  const match = (pattern: RegExp) => {
+    pattern.lastIndex = at
+    return pattern.test(content) ? pattern.lastIndex : undefined
+  }
+  if (content.startsWith("//", at)) return match(/.*/y)
+  if (content.startsWith("/*", at)) return match(/\/\*[\s\S]*?\*\//y)
+  // ~ A quoted string ends at its line's end too.
+  if (/["']/.test(content[at]))
+    return match(/(["'])(?:\\[\s\S]|(?!\1)[^\\\n])*\1?/y)
+  if (content[at] === "/") {
+    const before = content.slice(Math.max(0, at - 50), at).trimEnd()
+    if (!/(?:[(,=:[!&|?{;]|=>|\breturn)$/.test(before)) return
+    return match(/\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\//y)
+  }
+  if (content[at] !== "`") return
+
+  // ~ Code stands in "${" and its "}", and can hold a string or a template of its own.
+  let braces = 0
+  for (at++; at < content.length; at++) {
+    if (!braces) {
+      if (content[at] === "`") return at + 1
+      if (content[at] === "\\") at++
+      else if (content.startsWith("${", at)) {
+        braces = 1
+        at++
+      }
+    } else if (content[at] === "{") braces++
+    else if (content[at] === "}") braces--
+    else {
+      const end = endOfText(content, at)
+      if (end) at = end - 1
+      else if (content[at] === "`") return
+    }
+  }
+}
+
+const textRanges = (content: string) => {
+  const ranges: { start: number; end: number }[] = []
+  for (let at = 0; at < content.length; at++) {
+    const end = endOfText(content, at)
+    if (!end) continue
+    ranges.push({ start: at, end })
+    at = end - 1
+  }
+  return ranges
+}
+
+// ~ Import text in a comment, a string or a template is not an import of the file.
 const isText = (content: string, index: number, statement: string) => {
-  const keyword = statement
-    .replace(/['"][^'"]+['"]$/, "")
-    .search(/\bimport\b(?![\s\S]*\bimport\b)/)
-  const before = content.slice(0, index + keyword)
-  const startsStatement = /(^|\n|;|\*\/)[^\S\n]*$/.test(before)
-  const inComment = before.lastIndexOf("/*") > before.lastIndexOf("*/")
-  const inTemplate = (before.match(/(?<!\\)`/g)?.length ?? 0) % 2 === 1
-  return !startsStatement || inComment || inTemplate
+  const ranges = textRanges(content)
+  return [...statement.matchAll(/\bimport\b/g)].every((keyword) => {
+    const at = index + keyword.index
+    return ranges.some(({ start, end }) => start <= at && at < end)
+  })
 }
 
 export const typeResolver = async ({
@@ -93,10 +142,11 @@ export const typeResolver = async ({
   // ~ A ui file the item names in registryDependencies needs no local copy, so its import is not a missing one.
   const absentFromRegistry = (current: string) => {
     const file = transformer({ cwd, aliases, filepath: `${current}.tsx` })
+    const names = declared?.registryDependencies
     return (
-      declared?.registryDependencies?.some(
-        (name) => file.target === `components/ui/${name}.tsx`,
-      ) && file
+      Array.isArray(names) &&
+      names.some((name) => file.target === `components/ui/${name}.tsx`) &&
+      file
     )
   }
 
@@ -110,9 +160,11 @@ export const typeResolver = async ({
       current.startsWith(alias.replace(/\.\//g, "").replace(/\.\.\//g, "")),
     )
 
-    if (isAliased) {
-      current = await resolveAliasedImport({ cwd, aliases, current })
-      // ~ Skip an aliased import whose target does not exist, so one broken path does not fail the item.
+    if (isAliased || current.startsWith(".")) {
+      current = isAliased
+        ? await resolveAliasedImport({ cwd, aliases, current })
+        : await resolveRelativeImport({ cwd, filepath, current })
+      // ~ Skip an import whose target does not exist, so one broken path does not fail the item.
       if (!fs.existsSync(path.resolve(cwd, current))) {
         if (isText(content, index, statement)) continue
         const absent = absentFromRegistry(current)
@@ -126,21 +178,6 @@ export const typeResolver = async ({
           resolved: current,
         })
         continue
-      }
-      data.transformations[orignal] = transformer({
-        cwd,
-        aliases,
-        filepath: current,
-      })
-      data.files.push(current)
-    } else if (current.startsWith(".")) {
-      current = await resolveRelativeImport({ cwd, filepath, current })
-      if (!fs.existsSync(path.resolve(cwd, current))) {
-        const absent = absentFromRegistry(current)
-        if (absent) {
-          data.transformations[orignal] = absent
-          continue
-        }
       }
       data.transformations[orignal] = transformer({
         cwd,

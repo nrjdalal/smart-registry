@@ -496,3 +496,192 @@ test("still reports a missing ui file that registryDependencies does not name", 
     assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.")
   }
 })
+
+test("reports a missing import whatever comment stands before it", async () => {
+  for (const source of [
+    '// lints src/**/*.ts\nimport { helper } from "@/lib/helper"\n',
+    '// one lone ` in a comment\nimport { helper } from "@/lib/helper"\n',
+    'import {\n  helper, // import helper\n} from "@/lib/helper"\n',
+    'const glob = "src/**/*.ts"\nimport { helper } from "@/lib/helper"\n',
+    '/* never closed\nimport { helper } from "@/lib/helper"\n',
+    '` never closed\nimport { helper } from "@/lib/helper"\n',
+    "const p = <p>don't</p>\nimport { helper } from \"@/lib/helper\"\nconst q = <p>can't</p>\n",
+    'const r = /[/`]/\nimport { helper } from "@/lib/helper"\nconst t = `a`\n',
+    'const r = [/"/, /\'/g]\nimport { helper } from "@/lib/helper"\nconst t = "a"\n',
+    'const t = `${a ? `it\'s {` : "`"}`\nimport { helper } from "@/lib/helper"\nconst u = `a`\n',
+    'const u = "https://x.dev"; import { helper } from "@/lib/helper"\n',
+    'const s = "a \\" b"; import { helper } from "@/lib/helper"\n',
+    '// lints src/**/*.ts\r\nimport { helper } from "@/lib/helper"\r\n',
+  ]) {
+    const dir = makeFixture({ "components/box.tsx": source })
+    const { code, stdout, stderr } = await runCli(["-c", dir])
+    assert.equal(code, 1, source)
+    assert.match(stderr, /error missing-import: "@\/lib\/helper"/, source)
+    assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.", source)
+  }
+})
+
+test("reads a broken relative import as missing-import", async () => {
+  const files = {
+    "components/box.tsx": [
+      '// import { old } from "./old"',
+      'import { helper } from "./missing"',
+      "export const box = helper",
+      'export const sample = `import { a } from "./sample"`',
+      "",
+    ].join("\n"),
+  }
+  const strict = await runCli(["-c", makeFixture(files)])
+  assert.equal(strict.code, 1)
+  assert.match(
+    strict.stderr,
+    /error missing-import: "\.\/missing" in components\/box\.tsx resolves to components\/missing, which does not exist/,
+  )
+  assert.equal(lastLine(strict.stdout), "Found 0 warnings and 1 error.")
+
+  const dir = makeFixture(files)
+  const { code } = await runCli(["-c", dir, "-W", "missing-import"])
+  assert.equal(code, 0)
+  assert.deepEqual(written(dir), ["box"])
+})
+
+test("lists an item with no name and still builds the others", async () => {
+  const files = { "components/box.tsx": "export const box = null\n" }
+  const registry = {
+    items: [
+      { name: "box", files: [{ path: "components/box.tsx" }] },
+      { type: "registry:ui", files: [{ path: "components/box.tsx" }] },
+    ],
+  }
+  const dir = makeFixture(files, registry)
+  const { code, stdout, stderr } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 1)
+  assert.match(
+    stderr,
+    /item 2 in registry\.json: error invalid-item: it has no name/,
+  )
+  assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.")
+  assert.deepEqual(written(dir), ["box"])
+  assert.deepEqual(listed(dir), ["box"])
+
+  const warned = await runCli([
+    "-c",
+    makeFixture(files, registry),
+    "-r",
+    "-W",
+    "all",
+  ])
+  assert.equal(warned.code, 0)
+  assert.equal(lastLine(warned.stdout), "Found 1 warning and 0 errors.")
+})
+
+test("lists each broken file of one name", async () => {
+  const broken =
+    'import { helper } from "@/lib/helper"\nexport const a = helper\n'
+  const dir = makeFixture(
+    { "components/a.tsx": broken, "components/ui/a.tsx": broken },
+    { items: [{ name: "a", title: "A" }] },
+  )
+  const { code, stderr } = await runCli(["-c", dir])
+  assert.equal(code, 1)
+  assert.deepEqual(
+    stderr.match(/^.*components\S*a\.tsx: error missing-import/gm)?.length,
+    2,
+    stderr,
+  )
+  assert.doesNotMatch(stderr, /- a: error/)
+})
+
+test("reads a sample import in a nested template as text", async () => {
+  const dir = makeFixture({
+    "components/box.tsx": [
+      'export const a = `${x ? `it\'s {` : "`"}',
+      'import { one } from "@/text/one"',
+      "${`",
+      'import { two } from "@/text/two"',
+      "`}`",
+      "",
+    ].join("\n"),
+  })
+  const { code, stdout, stderr } = await runCli(["-c", dir])
+  assert.equal(code, 0, stderr)
+  assert.equal(lastLine(stdout), "Found 0 warnings and 0 errors.")
+})
+
+test("builds a good file that shares its name with a failed one", async () => {
+  const dir = makeFixture({
+    "components/a.tsx":
+      'import { helper } from "@/lib/helper"\nexport const a = helper\n',
+    "components/ui/a.tsx": "export const a = null\n",
+  })
+  const { code, stdout, stderr } = await runCli(["-c", dir])
+  assert.equal(code, 1)
+  assert.match(stderr, /components\/a\.tsx: error missing-import/)
+  assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.")
+  assert.deepEqual(
+    readItem(dir, "a").files.map((file) => file.path),
+    ["components/ui/a.tsx"],
+  )
+})
+
+test("resolves an import that carries its extension to that very file", async () => {
+  const dir = makeFixture(
+    {
+      "components/box.module.css": ".box {}\n",
+      "components/box.module.css.d.ts": "export {}\n",
+      "components/btn.css": ".btn {}\n",
+      "components/btn.tsx": "export const btn = null\n",
+      "lib/data.json": "{}\n",
+      "lib/data.json.ts": "export {}\n",
+      "components/box.tsx": [
+        'import styles from "./box.module.css"',
+        'import { btn } from "./btn"',
+        'import data from "@/lib/data.json"',
+        "export const box = [styles, btn, data]",
+        "",
+      ].join("\n"),
+    },
+    { items: [{ name: "box", files: [{ path: "components/box.tsx" }] }] },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 0, stderr)
+  assert.deepEqual(
+    readItem(dir, "box")
+      .files.map((file) => file.path)
+      .sort(),
+    [
+      "components/box.module.css",
+      "components/box.tsx",
+      "components/btn.tsx",
+      "lib/data.json",
+    ],
+  )
+})
+
+test("counts one schema fault once and names a wrong registryDependencies", async () => {
+  const dir = makeFixture(
+    { "components/box.tsx": "export const box = null\n" },
+    {
+      items: [
+        {
+          name: "font",
+          type: "registry:font",
+          files: [{ path: "components/box.tsx" }],
+        },
+        {
+          name: "text",
+          registryDependencies: "button",
+          files: [{ path: "components/box.tsx" }],
+        },
+      ],
+    },
+  )
+  const { code, stdout, stderr } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 1)
+  assert.match(stderr, /font: error invalid-item: .*'font'/)
+  assert.match(
+    stderr,
+    /text: error invalid-item: \/registryDependencies must be array/,
+  )
+  assert.equal(lastLine(stdout), "Found 0 warnings and 2 errors.")
+})
