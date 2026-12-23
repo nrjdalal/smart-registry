@@ -177,7 +177,7 @@ npx smart-registry path/to/file.ext path/to/directory ... --output json --cwd ap
 
 ### Errors and Warnings
 
-One broken item does not stop the build. Every other item is still built, every problem is listed, and the last line counts them. The exit code is `1` on any error, and an item with an error is not written.
+One broken item does not stop the build. Every other item is still built, every problem is listed, and the last line counts them. The exit code is `1` on any error, and an item with an error is not written. If you come from 1.x, read the [changelog](CHANGELOG.md) first.
 
 | Problem                                                                      | Default | Warn, and still write the item | Turn off            |
 | ---------------------------------------------------------------------------- | ------- | ------------------------------ | ------------------- |
