@@ -73,25 +73,6 @@ test("exits non-zero when an item fails to build", async () => {
   )
 })
 
-test("warns and skips an aliased import that resolves to a missing file", async () => {
-  const dir = makeFixture({
-    "components/ui/button.tsx":
-      'import { helper } from "@/lib/helper"\nexport function Button() { return helper }\n',
-  })
-  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r"])
-  assert.equal(
-    code,
-    0,
-    `expected exit 0 after skipping the import, got ${code}: ${stderr}`,
-  )
-  assert.ok(
-    stderr.includes("skipped import"),
-    `expected a skip warning in stderr, got: ${stderr}`,
-  )
-  const item = readItem(dir, "button")
-  assert.equal(item.name, "button")
-})
-
 test("omits null fields from an item override", async () => {
   const dir = makeFixture(
     {
@@ -150,32 +131,275 @@ test("builds a short registry.json with no schema warning", async () => {
   )
 })
 
-test("warns on a legacy item type without failing", async () => {
-  const dir = makeFixture(
+// ~ One clean item, one with a broken import and one that misses the schema.
+const makeProblems = () =>
+  makeFixture(
     {
-      "components/ui/button.tsx": "export function Button() { return null }\n",
+      "components/ui/broken.tsx":
+        'import { helper } from "@/lib/helper"\nexport function Broken() { return helper }\n',
+      "components/ui/clean.tsx": "export function Clean() { return null }\n",
+      "components/ui/legacy.tsx": "export function Legacy() { return null }\n",
     },
     {
       $schema: "https://ui.shadcn.com/schema/registry.json",
       name: "test",
       homepage: "https://example.com",
       items: [
+        { name: "broken", files: [{ path: "components/ui/broken.tsx" }] },
+        { name: "clean", files: [{ path: "components/ui/clean.tsx" }] },
         {
           name: "legacy",
           type: "registry:example",
-          files: [{ type: "registry:ui", path: "components/ui/button.tsx" }],
+          files: [{ path: "components/ui/legacy.tsx" }],
         },
       ],
     },
   )
-  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
-  assert.equal(code, 0, `expected exit 0 on a warning, got ${code}: ${stderr}`)
-  assert.ok(
-    stderr.includes("must be equal to one of the allowed values"),
-    `expected a schema warning in stderr, got: ${stderr}`,
+
+const written = (dir) =>
+  fs
+    .readdirSync(path.join(dir, "public", "r"))
+    .filter((file) => file !== "registry.json")
+    .map((file) => file.replace(".json", ""))
+    .sort()
+
+const listed = (dir) =>
+  readItem(dir, "registry")
+    .items.map((item) => item.name)
+    .sort()
+
+const lastLine = (stdout) => stdout.trimEnd().split("\n").at(-1)
+
+test("fails on each problem by default and still builds the clean item", async () => {
+  const dir = makeProblems()
+  const { code, stdout, stderr } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 1, stderr)
+  assert.match(
+    stderr,
+    /broken: error missing-import: "@\/lib\/helper" in components\/ui\/broken\.tsx resolves to lib\/helper, which does not exist/,
   )
-  assert.ok(
-    stderr.includes("legacy"),
-    `expected the item named in the warning, got: ${stderr}`,
+  assert.match(
+    stderr,
+    /legacy: error invalid-item: \/type must be equal to one of the allowed values: .*registry:ui/,
   )
+  assert.equal(lastLine(stdout), "Found 0 warnings and 2 errors.")
+  assert.deepEqual(written(dir), ["clean"])
+  assert.deepEqual(listed(dir), ["clean"])
+})
+
+test("lists a problem once when registry.json extends a detected file", async () => {
+  const dir = makeFixture(
+    {
+      "components/broken.tsx":
+        'import { helper } from "@/lib/helper"\nexport const Broken = helper\n',
+      "components/clean.tsx": "export const Clean = null\n",
+    },
+    { items: [{ name: "broken", title: "Broken" }] },
+  )
+  const { code, stdout, stderr } = await runCli(["-c", dir])
+  assert.equal(code, 1, stderr)
+  assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.")
+  assert.deepEqual(written(dir), ["clean"])
+})
+
+test("writes registry.json when every item has an error", async () => {
+  const dir = makeFixture({
+    "components/broken.tsx":
+      'import { helper } from "@/lib/helper"\nexport const Broken = helper\n',
+  })
+  const { code, stdout, stderr } = await runCli(["-c", dir])
+  assert.equal(code, 1, stderr)
+  assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.")
+  assert.deepEqual(listed(dir), [])
+})
+
+test("exits 0 again and writes every item with -W all", async () => {
+  const dir = makeProblems()
+  const { code, stdout, stderr } = await runCli(["-c", dir, "-r", "-W", "all"])
+  assert.equal(code, 0, stderr)
+  assert.match(stderr, /broken: warning missing-import: /)
+  assert.match(stderr, /legacy: warning invalid-item: /)
+  assert.equal(lastLine(stdout), "Found 2 warnings and 0 errors.")
+  assert.deepEqual(written(dir), ["broken", "clean", "legacy"])
+  assert.deepEqual(listed(dir), ["broken", "clean", "legacy"])
+})
+
+for (const [args, code, count, items] of [
+  [["-W", "missing-import"], 1, "1 warning and 1 error", ["broken", "clean"]],
+  [["--warn=invalid-item"], 1, "1 warning and 1 error", ["clean", "legacy"]],
+  [["-A", "missing-import"], 1, "0 warnings and 1 error", ["broken", "clean"]],
+  [["--allow", "all"], 0, "0 warnings and 0 errors", null],
+  [
+    ["-A", "all", "-D", "invalid-item"],
+    1,
+    "0 warnings and 1 error",
+    ["broken", "clean"],
+  ],
+  [["-D", "invalid-item", "-A", "all"], 0, "0 warnings and 0 errors", null],
+  [
+    ["-W", "all", "--deny=missing-import"],
+    1,
+    "1 warning and 1 error",
+    ["clean", "legacy"],
+  ],
+  [["-W", "all", "--deny-warnings"], 1, "2 warnings and 0 errors", null],
+  [["-W", "all", "--quiet"], 0, "2 warnings and 0 errors", null],
+  [
+    ["-W", "all", "--quiet", "--deny-warnings"],
+    1,
+    "2 warnings and 0 errors",
+    null,
+  ],
+]) {
+  test(`reads ${args.join(" ")}`, async () => {
+    const dir = makeProblems()
+    const run = await runCli(["-c", dir, "-r", ...args])
+    assert.equal(run.code, code, run.stderr)
+    assert.equal(lastLine(run.stdout), `Found ${count}.`)
+    assert.deepEqual(written(dir), items ?? ["broken", "clean", "legacy"])
+    const shown = args.includes("--quiet")
+      ? 0
+      : count.match(/\d+/g).reduce((a, b) => a + +b, 0)
+    assert.equal(run.stderr.match(/: (error|warning) /g)?.length ?? 0, shown)
+  })
+}
+
+test("keeps the errors listed with --quiet", async () => {
+  const dir = makeProblems()
+  const { code, stdout, stderr } = await runCli([
+    "-c",
+    dir,
+    "-r",
+    "-W",
+    "invalid-item",
+    "--quiet",
+  ])
+  assert.equal(code, 1)
+  assert.match(stderr, /error missing-import/)
+  assert.doesNotMatch(stderr, /invalid-item/)
+  assert.equal(lastLine(stdout), "Found 1 warning and 1 error.")
+})
+
+test("refuses an unknown check name and lists the names", async () => {
+  const dir = makeProblems()
+  const { code, stderr } = await runCli([
+    "-c",
+    dir,
+    "-r",
+    "-A",
+    "missing-imports",
+  ])
+  assert.equal(code, 1)
+  assert.match(
+    stderr,
+    /Unknown check "missing-imports" in --allow\. Use one of: all, invalid-item, missing-import/,
+  )
+  assert.ok(!fs.existsSync(path.join(dir, "public")))
+})
+
+test("exits 1 on an item that throws, with every check off", async () => {
+  const dir = makeFixture(
+    { "components/ui/clean.tsx": "export function Clean() { return null }\n" },
+    {
+      items: [
+        { name: "clean", files: [{ path: "components/ui/clean.tsx" }] },
+        { name: "folder", files: [{ path: "components/ui" }] },
+      ],
+    },
+  )
+  const { code, stdout, stderr } = await runCli(["-c", dir, "-r", "-A", "all"])
+  assert.equal(code, 1)
+  assert.match(stderr, /folder: error: EISDIR/)
+  assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.")
+  assert.deepEqual(written(dir), ["clean"])
+})
+
+test("ends a clean build with exit 0 and a count of zero", async () => {
+  const dir = makeFixture({
+    "components/ui/clean.tsx": "export function Clean() { return null }\n",
+  })
+  const { code, stdout, stderr } = await runCli(["-c", dir])
+  assert.equal(code, 0)
+  assert.equal(stderr, "")
+  assert.equal(lastLine(stdout), "Found 0 warnings and 0 errors.")
+})
+
+for (const args of [[], ["-r"]]) {
+  test(`exits 1 when no components are found (${args.join(" ") || "no flags"})`, async () => {
+    const dir = makeFixture({ "public/r/registry.json": "{}" })
+    const { code, stderr } = await runCli(["-c", dir, ...args])
+    assert.equal(code, 1)
+    assert.match(stderr, /found to build the registry from!/)
+    assert.deepEqual(readItem(dir, "registry"), {})
+  })
+}
+
+test("--help lists the checks and their flags", async () => {
+  const { code, stdout } = await runCli(["--help"])
+  assert.equal(code, 0)
+  for (const text of [
+    "invalid-item",
+    "missing-import",
+    "-W, --warn",
+    "-A, --allow",
+    "-D, --deny",
+    "--deny-warnings",
+    "--quiet",
+  ]) {
+    assert.ok(stdout.includes(text), `expected ${text} in: ${stdout}`)
+  }
+})
+
+test("finds an import through an alias or a folder with special characters", async () => {
+  const dir = makeFixture(
+    {
+      "tsconfig.json": JSON.stringify({
+        compilerOptions: {
+          paths: { "$lib/*": ["./lib/*"], "@/(new)/*": ["./app/(old)/*"] },
+        },
+      }),
+      "app/(old)/a.ts": "export const a = 1\n",
+      "app/[slug]/b.ts": "export const b = 1\n",
+      "lib/c.ts": "export const c = 1\n",
+      "components/box.tsx":
+        'import { a } from "@/(new)/a"\nimport { b } from "@/app/[slug]/b"\nimport { c } from "$lib/c"\nexport const box = [a, b, c]\n',
+    },
+    { items: [{ name: "box", files: [{ path: "components/box.tsx" }] }] },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 0, stderr)
+  assert.deepEqual(
+    readItem(dir, "box")
+      .files.map((file) => file.path)
+      .sort(),
+    ["app/(old)/a.ts", "app/[slug]/b.ts", "components/box.tsx", "lib/c.ts"],
+  )
+})
+
+test("reads an import in a comment or a template literal as text", async () => {
+  const dir = makeFixture({
+    "components/box.tsx": [
+      '// import { a } from "@/text/a"',
+      'import { one } from "@/real/one"',
+      "/*",
+      'import { b } from "@/text/b"',
+      "*/",
+      'import { two } from "@/real/two"',
+      "// the import below is real",
+      'import { three } from "@/real/three"',
+      "export const code = `",
+      "\\`\\`\\`tsx",
+      'import { c } from "@/text/c"`',
+      'import { four } from "@/real/four"',
+      'export const line = `import x from "@/text/${one}"`',
+      "",
+    ].join("\n"),
+  })
+  const { code, stdout, stderr } = await runCli(["-c", dir])
+  assert.equal(code, 1)
+  assert.deepEqual(
+    [...stderr.matchAll(/missing-import: "([^"]*)"/g)].map((match) => match[1]),
+    ["@/real/one", "@/real/two", "@/real/three", "@/real/four"],
+  )
+  assert.equal(lastLine(stdout), "Found 0 warnings and 4 errors.")
 })

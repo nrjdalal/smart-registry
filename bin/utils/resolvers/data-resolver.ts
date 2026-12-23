@@ -20,7 +20,7 @@ export const dataResolver = async ({
     dependencies: [] as string[],
     devDependencies: [] as string[],
     files: [] as string[],
-    missing: [] as { import: string; resolved: string }[],
+    missing: [] as { from: string; import: string; resolved: string }[],
     content: {} as Record<string, string>,
   }
 
@@ -83,7 +83,7 @@ export const dataResolver = async ({
 
   const seenMissing = new Set<string>()
   data.missing = data.missing.filter((entry) => {
-    const key = `${entry.import}|${entry.resolved}`
+    const key = `${entry.from}|${entry.import}`
     if (seenMissing.has(key)) return false
     seenMissing.add(key)
     return true

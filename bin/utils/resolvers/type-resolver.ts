@@ -3,6 +3,7 @@ import path from "node:path"
 import { regex } from "@/constants/regex"
 import { listFiles } from "@/utils/files"
 import { transformer } from "@/utils/transformer"
+import { escapePath } from "tinyglobby"
 
 export const resolveAliasedImport = async ({
   cwd,
@@ -13,18 +14,14 @@ export const resolveAliasedImport = async ({
   aliases: Record<string, string>
   current: string
 }) => {
-  current = current.replace(
-    new RegExp(
-      `^${Object.keys(aliases).find((alias) => current.startsWith(alias.replace(/\.\//g, "").replace(/\.\.\//g, "")))}`,
-    ),
-    aliases[
-      Object.keys(aliases).find((alias) =>
-        current.startsWith(alias.replace(/\.\//g, "").replace(/\.\.\//g, "")),
-      ) as string
-    ],
+  const alias = Object.keys(aliases).find((alias) =>
+    current.startsWith(alias.replace(/\.\//g, "").replace(/\.\.\//g, "")),
   )
+  if (alias && current.startsWith(alias)) {
+    current = aliases[alias] + current.slice(alias.length)
+  }
   current = current.replace(/^\.\//g, "")
-  const files = await listFiles({ cwd, patterns: current })
+  const files = await listFiles({ cwd, patterns: escapePath(current) })
   current =
     files.find((file) => file.startsWith(current + ".")) ||
     files.find((file) => file.startsWith(current + "/index")) ||
@@ -45,12 +42,25 @@ export const resolveRelativeImport = async ({
     cwd,
     path.resolve(cwd, path.dirname(filepath as string), current),
   )
-  const files = await listFiles({ cwd, patterns: current })
+  const files = await listFiles({ cwd, patterns: escapePath(current) })
   current =
     files.find((file) => file.startsWith(current + ".")) ||
     files.find((file) => file.startsWith(current + "/index")) ||
     current
   return current.replace(cwd + "/", "")
+}
+
+// ~ Import text in a comment or a template literal is not an import of the file.
+const isText = (content: string, index: number, statement: string) => {
+  const keyword = statement
+    .slice(0, statement.search(/['"]/))
+    .lastIndexOf("import")
+  const before = content.slice(0, index + keyword)
+  return (
+    /^\s*\/\//.test(before.slice(before.lastIndexOf("\n") + 1)) ||
+    before.lastIndexOf("/*") > before.lastIndexOf("*/") ||
+    (before.match(/(?<!\\)`/g)?.length ?? 0) % 2 === 1
+  )
 }
 
 export const typeResolver = async ({
@@ -68,19 +78,14 @@ export const typeResolver = async ({
     dependencies: [] as string[],
     devDependencies: [] as string[],
     files: [] as string[],
-    missing: [] as { import: string; resolved: string }[],
+    missing: [] as { from: string; import: string; resolved: string }[],
     transformations: {} as Record<string, any>,
   }
 
-  let imports: string[] = content.match(regex.imports) || []
-  if (!imports.length) return data
-
-  imports = imports.map(
-    (statement) =>
-      statement.match(/['"](.*)['"]/)?.[1].replace(/\/\//g, "/") as string,
-  )
-
-  for (let current of imports) {
+  for (const { 0: statement, index } of content.matchAll(regex.imports)) {
+    let current = statement
+      .match(/['"](.*)['"]/)?.[1]
+      .replace(/\/\//g, "/") as string
     let orignal = current
 
     const isAliased = Object.keys(aliases).some((alias) =>
@@ -91,7 +96,12 @@ export const typeResolver = async ({
       current = await resolveAliasedImport({ cwd, aliases, current })
       // ~ Skip an aliased import whose target does not exist, so one broken path does not fail the item.
       if (!fs.existsSync(path.resolve(cwd, current))) {
-        data.missing.push({ import: orignal, resolved: current })
+        if (isText(content, index, statement)) continue
+        data.missing.push({
+          from: filepath,
+          import: orignal,
+          resolved: current,
+        })
         continue
       }
       data.transformations[orignal] = transformer({

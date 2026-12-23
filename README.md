@@ -90,6 +90,7 @@ Manual maintenance of `registry.json` files can lead to errors due to missing de
 - [Usage](#usage)
   - [Automatic Detection](#automatic-detection)
   - [Advanced Usage](#advanced-usage)
+  - [Errors and Warnings](#errors-and-warnings)
 - [How it Works](#how-it-works)
 - [Extending Properties](#extending-properties)
   - [With Zero-Configuration](#with-zero-configuration)
@@ -143,6 +144,18 @@ With disabled automatic detection:
   -p, --patterns-only     generate registry items for only given files/directories (default: false)
   -r, --registry-only     generate registry items for only given registry.json (default: false)
 
+Checks:
+  invalid-item            a built item that does not match the shadcn schema
+  missing-import          an import whose target does not exist
+
+Each check is an error by default: the item is not written and the exit code is 1.
+Name one check or "all", flags are read from left to right:
+  -W, --warn <name>       list it as a warning and still write the item
+  -A, --allow <name>      turn it off and still write the item
+  -D, --deny <name>       make it an error
+  --deny-warnings         exit 1 on a warning too
+  --quiet                 list errors only
+
 Codemods:
   --codemod-radix         migrate to unify "@radix-ui/react-*" imports to "radix-ui"
 
@@ -160,6 +173,20 @@ npx smart-registry path/to/file.ext path/to/directory ... --output json --cwd ap
 ```
 
 - `cwd` is useful when working with monorepos or multiple projects.
+
+### Errors and Warnings
+
+One broken item does not stop the build. Every other item is still built, every problem is listed, and the last line counts them. The exit code is `1` on any error, and an item with an error is not written.
+
+| Problem                                                                      | Default | Warn, and still write the item | Turn off            |
+| ---------------------------------------------------------------------------- | ------- | ------------------------------ | ------------------- |
+| `invalid-item`: a built item does not match the shadcn schema                | error   | `-W invalid-item`              | `-A invalid-item`   |
+| `missing-import`: an import's target does not exist (the import stays as is) | error   | `-W missing-import`            | `-A missing-import` |
+| an item that cannot be built                                                 | error   |                                |                     |
+
+Use `all` for every check: `npx smart-registry -W all`. Flags are read from left to right, so `-W all -D missing-import` leaves only `missing-import` an error. `--deny-warnings` exits `1` on a warning too, and `--quiet` lists errors only.
+
+If an item imports a generated file, generate that file before you run `smart-registry`, or pass `-W missing-import`.
 
 ## How it Works
 
