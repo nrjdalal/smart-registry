@@ -177,7 +177,9 @@ const main = async () => {
 
     // ~ Build registry-item for each file in the registry
     for (const filepath of [...registryFiles, ...inputRegistryItems]) {
-      const itemName = transformer({ cwd, aliases, filepath }).name
+      const itemName = registryFiles.includes(filepath)
+        ? transformer({ cwd, aliases, filepath }).name
+        : filepath
       // ~ Skip a registry.json entry whose own file already failed, so its problems are listed once
       if (failed.includes(filepath)) continue
 
