@@ -880,6 +880,23 @@ test("counts one schema fault once and names a wrong registryDependencies", asyn
   assert.equal(lastLine(stdout), "Found 0 warnings and 3 errors.")
 })
 
+test("names a target that is not text, and -W all still writes the item", async () => {
+  const item = { name: "a", files: [{ path: "lib/a.ts", target: 5 }] }
+  const dir = makeFixture(
+    { "lib/a.ts": "export const a = 1\n" },
+    { items: [item] },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 1)
+  assert.match(
+    stderr,
+    /a: error invalid-item: \/files\/0\/target must be string/,
+  )
+  const warned = await runCli(["-c", dir, "-r", "-W", "all"])
+  assert.equal(warned.code, 0, warned.stderr)
+  assert.equal(readItem(dir, "a").name, "a")
+})
+
 test("lists every problem of a long list through a pipe", async () => {
   const theme = Object.fromEntries(
     Array.from({ length: 3000 }, (_, i) => [`${"long-".repeat(40)}${i}`, i]),

@@ -21,7 +21,9 @@ export const transformer = ({
       path.posix.normalize(file.path) === path.posix.normalize(filepath),
   )
   const plain =
-    own?.target && /^[^~@/]/.test(own.target) ? own.target : undefined
+    typeof own?.target === "string" && /^[^~@/]/.test(own.target)
+      ? own.target
+      : undefined
   const originalFilepath = filepath
 
   for (const alias in aliases) {
