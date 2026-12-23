@@ -1000,7 +1000,7 @@ const [plain, newYork] = ["lib/utils.ts", "registry/new-york/lib/utils.ts"]
 for (const [utils, target, args, targets, dependencies, from] of [
   [plain, "~/lib/utils.ts", [], [card], [], "@/lib/utils"],
   [plain, "src/lib/utils.ts", [], [card], [], "@/lib/utils"],
-  [plain, "./lib/utils.ts", [], [card], [], "@/./lib/utils"],
+  [plain, "./lib/utils.ts", [], [card], [], "@/lib/utils"],
   [plain, "@lib/utils.ts", [], [card], [], "@/lib/utils"],
   [newYork, "lib/utils.ts", [], [card], [], "@/lib/utils"],
   [plain, "lib/cn.ts", [], [card, "lib/cn.ts"], packages, "@/lib/cn"],
