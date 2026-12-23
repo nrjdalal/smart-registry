@@ -186,7 +186,7 @@ One broken item does not stop the build. Every other item is still built, every 
 
 Use `all` for every check: `npx smart-registry -W all`. Flags are read from left to right, so `-W all -D missing-import` leaves only `missing-import` an error. `--deny-warnings` exits `1` on a warning too, and `--quiet` lists errors only.
 
-An item with no `name` is an `invalid-item` too. It is never written, whatever the level, since its name is also the name of its file.
+An item with no `name` cannot be built, so it is an error whatever the flags.
 
 If an item imports a generated file, generate that file before you run `smart-registry`, or pass `-W missing-import`.
 
