@@ -19,8 +19,11 @@ const validateItemSchema = (item: Record<string, any>) => {
 
 export const schemaProblems = (item: Record<string, any>) => {
   if (validateItemSchema(item)) return []
-  return (validateItem?.errors ?? []).map(
-    ({ instancePath, message, params }) =>
-      `${instancePath || "/"} ${message}${params.allowedValues ? `: ${params.allowedValues.join(", ")}` : ""}`,
-  )
+  // ~ An "if" error only wraps the real one.
+  return (validateItem?.errors ?? [])
+    .filter(({ keyword }) => keyword !== "if")
+    .map(
+      ({ instancePath, message, params }) =>
+        `${instancePath || "/"} ${message}${params.allowedValues ? `: ${params.allowedValues.join(", ")}` : ""}`,
+    )
 }
