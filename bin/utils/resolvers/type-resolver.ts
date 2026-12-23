@@ -50,17 +50,16 @@ export const resolveRelativeImport = async ({
   return current.replace(cwd + "/", "")
 }
 
-// ~ Import text in a comment or a template literal is not an import of the file.
+// ~ Import text in a comment, a string or a template literal is not an import of the file.
 const isText = (content: string, index: number, statement: string) => {
   const keyword = statement
-    .slice(0, statement.search(/['"]/))
-    .lastIndexOf("import")
+    .replace(/['"][^'"]+['"]$/, "")
+    .search(/\bimport\b(?![\s\S]*\bimport\b)/)
   const before = content.slice(0, index + keyword)
-  return (
-    /^\s*\/\//.test(before.slice(before.lastIndexOf("\n") + 1)) ||
-    before.lastIndexOf("/*") > before.lastIndexOf("*/") ||
-    (before.match(/(?<!\\)`/g)?.length ?? 0) % 2 === 1
-  )
+  const startsStatement = /(^|\n|;|\*\/)[^\S\n]*$/.test(before)
+  const inComment = before.lastIndexOf("/*") > before.lastIndexOf("*/")
+  const inTemplate = (before.match(/(?<!\\)`/g)?.length ?? 0) % 2 === 1
+  return !startsStatement || inComment || inTemplate
 }
 
 export const typeResolver = async ({
