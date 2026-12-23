@@ -42,37 +42,6 @@ test("builds a multi-file item with no dependencies", async () => {
   assert.ok(Array.isArray(item.files) && item.files.length >= 1)
 })
 
-test("exits non-zero when an item fails to build", async () => {
-  const dir = makeFixture(
-    {
-      "components/ui/button.tsx": "export function Button() { return null }\n",
-    },
-    {
-      $schema: "https://ui.shadcn.com/schema/registry.json",
-      name: "test",
-      homepage: "https://example.com",
-      items: [
-        {
-          name: "broken",
-          type: "registry:ui",
-          files: [{ type: "registry:ui", path: "components/ui/missing.tsx" }],
-        },
-        {
-          name: "good",
-          type: "registry:ui",
-          files: [{ type: "registry:ui", path: "components/ui/button.tsx" }],
-        },
-      ],
-    },
-  )
-  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
-  assert.equal(code, 1, `expected exit 1 when an item fails, got ${code}`)
-  assert.ok(
-    stderr.includes("broken"),
-    `expected the failed item named in stderr, got: ${stderr}`,
-  )
-})
-
 test("omits null fields from an item override", async () => {
   const dir = makeFixture(
     {
@@ -292,7 +261,7 @@ test("refuses an unknown check name and lists the names", async () => {
   assert.equal(code, 1)
   assert.match(
     stderr,
-    /Unknown check "missing-imports" in --allow\. Use one of: all, invalid-item, missing-import/,
+    /Unknown check "missing-imports" in --allow\. Use one of: all, invalid-item, missing-file, missing-import/,
   )
   assert.ok(!fs.existsSync(path.join(dir, "public")))
 })
@@ -339,6 +308,7 @@ test("--help lists the checks and their flags", async () => {
   assert.equal(code, 0)
   for (const text of [
     "invalid-item",
+    "missing-file",
     "missing-import",
     "-W, --warn",
     "-A, --allow",
@@ -406,6 +376,63 @@ test("reads an import in a comment or a template literal as text", async () => {
   )
   assert.equal(lastLine(stdout), "Found 0 warnings and 4 errors.")
 })
+
+// ~ One clean item, one with no source file left and one with only a part of them.
+const makeMissing = () =>
+  makeFixture(
+    {
+      "components/ui/button.tsx": "export function Button() { return null }\n",
+    },
+    {
+      items: [
+        { name: "gone", files: [{ path: "components/ui/gone.tsx" }] },
+        { name: "good", files: [{ path: "components/ui/button.tsx" }] },
+        {
+          name: "pair",
+          files: [
+            { path: "components/ui/button.tsx" },
+            { path: "components/ui/lost.tsx" },
+          ],
+        },
+      ],
+    },
+  )
+
+test("fails on a missing source file by default and still builds the clean item", async () => {
+  const dir = makeMissing()
+  const { code, stdout, stderr } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 1)
+  assert.match(
+    stderr,
+    /gone: error missing-file: none of its files in registry\.json exist: components\/ui\/gone\.tsx/,
+  )
+  assert.match(
+    stderr,
+    /pair: error missing-file: "components\/ui\/lost\.tsx" in registry\.json does not exist/,
+  )
+  assert.equal(lastLine(stdout), "Found 0 warnings and 2 errors.")
+  assert.deepEqual(written(dir), ["good"])
+  assert.deepEqual(listed(dir), ["good"])
+})
+
+for (const [args, count] of [
+  [["-W", "missing-file"], 2],
+  [["-W", "all"], 2],
+  [["-A", "missing-file"], 0],
+]) {
+  test(`builds an item from the files it has left with ${args.join(" ")}`, async () => {
+    const dir = makeMissing()
+    const { code, stdout, stderr } = await runCli(["-c", dir, "-r", ...args])
+    assert.equal(code, 0, stderr)
+    assert.equal(stderr.match(/: warning missing-file: /g)?.length ?? 0, count)
+    assert.equal(lastLine(stdout), `Found ${count} warnings and 0 errors.`)
+    assert.deepEqual(written(dir), ["good", "pair"])
+    assert.deepEqual(
+      readItem(dir, "pair").files.map((file) => file.path),
+      ["components/ui/button.tsx"],
+    )
+  })
+}
 
 test("resolves an import to the file of that very name", async () => {
   const dir = makeFixture(

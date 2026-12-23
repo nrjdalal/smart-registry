@@ -146,6 +146,7 @@ With disabled automatic detection:
 
 Checks:
   invalid-item            a built item that does not match the shadcn schema
+  missing-file            a source file named in registry.json that does not exist
   missing-import          an import whose target does not exist
 
 Each check is an error by default: the item is not written and the exit code is 1.
@@ -181,10 +182,11 @@ One broken item does not stop the build. Every other item is still built, every 
 | Problem                                                                      | Default | Warn, and still write the item | Turn off            |
 | ---------------------------------------------------------------------------- | ------- | ------------------------------ | ------------------- |
 | `invalid-item`: a built item does not match the shadcn schema                | error   | `-W invalid-item`              | `-A invalid-item`   |
+| `missing-file`: a source file named in `registry.json` does not exist        | error   | `-W missing-file`              | `-A missing-file`   |
 | `missing-import`: an import's target does not exist (the import stays as is) | error   | `-W missing-import`            | `-A missing-import` |
 | an item that cannot be built                                                 | error   |                                |                     |
 
-Use `all` for every check: `npx smart-registry -W all`. Flags are read from left to right, so `-W all -D missing-import` leaves only `missing-import` an error. `--deny-warnings` exits `1` on a warning too, and `--quiet` lists errors only.
+Use `all` for every check: `npx smart-registry -W all`. Flags are read from left to right, so `-W all -D missing-import` leaves only `missing-import` an error. An item with none of its source files left is never written. `--deny-warnings` exits `1` on a warning too, and `--quiet` lists errors only.
 
 An item with no `name` cannot be built, so it is an error whatever the flags.
 

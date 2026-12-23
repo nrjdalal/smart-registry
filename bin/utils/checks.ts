@@ -1,4 +1,8 @@
-export const checks = ["invalid-item", "missing-import"] as const
+export const checks = [
+  "invalid-item",
+  "missing-file",
+  "missing-import",
+] as const
 
 export type Check = (typeof checks)[number]
 

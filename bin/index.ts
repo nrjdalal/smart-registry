@@ -37,6 +37,7 @@ With disabled automatic detection:
 
 Checks:
   invalid-item            a built item that does not match the shadcn schema
+  missing-file            a source file named in registry.json that does not exist
   missing-import          an import whose target does not exist
 
 Each check is an error by default: the item is not written and the exit code is 1.
@@ -241,6 +242,20 @@ const main = async () => {
               "missing-import",
               `"${entry.import}" in ${entry.from} resolves to ${entry.resolved}, which does not exist`,
             ),
+        )
+
+        // ~ An item with no source file left cannot be written, whatever the level.
+        if (existingConfig?.files?.length && !resolvedData.files.length) {
+          report(
+            "missing-file",
+            `none of its files in registry.json exist: ${resolvedData.missingFiles.join(", ")}`,
+          )
+          if (hasError) failed.push(itemName)
+          continue
+        }
+
+        resolvedData.missingFiles.forEach((file) =>
+          report("missing-file", `"${file}" in registry.json does not exist`),
         )
 
         const extend = {

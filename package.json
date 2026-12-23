@@ -35,7 +35,7 @@
     "dev": "tsdown --watch",
     "prepare": "npx simple-git-hooks",
     "test": "bash scripts/test.sh",
-    "test:unit": "node --test \"tests/**/*.test.mjs\""
+    "test:unit": "npm run build && node --test \"tests/**/*.test.mjs\""
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged",
