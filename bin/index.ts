@@ -154,24 +154,16 @@ const main = async () => {
     const problems = [] as { level: "error" | "warning"; message: string }[]
     const failed = [] as string[]
 
-    // ~ List a problem at its check's level, and say if it is an error
-    const addProblem = (subject: string, check: Check, message: string) => {
-      const level = levels[check]
-      if (level === "allow") return false
-      problems.push({
-        level,
-        message: `${subject}: ${level} ${check}: ${message}`,
-      })
-      return level === "error"
-    }
-
-    // ~ An item with no name has no file to be written to, whatever the level
+    // ~ An item with no name cannot be built, so no flag turns this error down
     inputRegistry.items = inputRegistry.items?.filter(
       (item: { name?: string } | null, index: number) => {
         if (item?.name && typeof item.name === "string") return true
         const subject = `item ${index + 1} in registry.json`
-        if (addProblem(subject, "invalid-item", "it has no name"))
-          failed.push(subject)
+        failed.push(subject)
+        problems.push({
+          level: "error",
+          message: `${subject}: error: it has no name`,
+        })
         return false
       },
     )
@@ -193,7 +185,13 @@ const main = async () => {
 
       let hasError = false
       const report = (check: Check, message: string) => {
-        hasError = addProblem(filepath, check, message) || hasError
+        const level = levels[check]
+        if (level === "allow") return
+        problems.push({
+          level,
+          message: `${filepath}: ${level} ${check}: ${message}`,
+        })
+        hasError ||= level === "error"
       }
 
       try {

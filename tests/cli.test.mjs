@@ -572,36 +572,25 @@ test("reads a broken relative import as missing-import", async () => {
   assert.deepEqual(written(dir), ["box"])
 })
 
-test("lists an item with no name and still builds the others", async () => {
-  const files = { "components/box.tsx": "export const box = null\n" }
-  const registry = {
-    items: [
-      { name: "box", files: [{ path: "components/box.tsx" }] },
-      { type: "registry:ui", files: [{ path: "components/box.tsx" }] },
-    ],
-  }
-  const dir = makeFixture(files, registry)
-  const { code, stdout, stderr } = await runCli(["-c", dir, "-r"])
-  assert.equal(code, 1)
-  assert.match(
-    stderr,
-    /item 2 in registry\.json: error invalid-item: it has no name/,
-  )
-  assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.")
-  assert.deepEqual(written(dir), ["box"])
-  assert.deepEqual(listed(dir), ["box"])
-
-  const warned = await runCli([
-    "-c",
-    makeFixture(files, registry),
-    "-r",
-    "-W",
-    "all",
-  ])
-  assert.equal(warned.code, 0)
-  assert.equal(lastLine(warned.stdout), "Found 1 warning and 0 errors.")
-  assert.match(warned.stderr, /item 2 in registry\.json: warning invalid-item/)
-})
+for (const args of [[], ["-W", "all"], ["-A", "all"]]) {
+  test(`lists an item with no name as an error and builds the others (${args.join(" ") || "no flags"})`, async () => {
+    const dir = makeFixture(
+      { "components/box.tsx": "export const box = null\n" },
+      {
+        items: [
+          { name: "box", files: [{ path: "components/box.tsx" }] },
+          { type: "registry:ui", files: [{ path: "components/box.tsx" }] },
+        ],
+      },
+    )
+    const { code, stdout, stderr } = await runCli(["-c", dir, "-r", ...args])
+    assert.equal(code, 1)
+    assert.match(stderr, /item 2 in registry\.json: error: it has no name/)
+    assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.")
+    assert.deepEqual(written(dir), ["box"])
+    assert.deepEqual(listed(dir), ["box"])
+  })
+}
 
 test("lists each broken file of one name", async () => {
   const broken =
