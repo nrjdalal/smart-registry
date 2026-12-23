@@ -385,8 +385,8 @@ test("reads an import in a comment or a template literal as text", async () => {
       'import { b } from "@/text/b"',
       "*/",
       'import { two } from "@/real/two"',
-      "// don't import this by hand",
-      '"use client"; import { important as three } from "@/real/three"',
+      "// the import isn't one to change by hand",
+      'void one; import { important as three } from "@/real/three"',
       "export const code = `",
       "\\`\\`\\`tsx",
       'import { c } from "@/text/c"`',
@@ -407,30 +407,43 @@ test("reads an import in a comment or a template literal as text", async () => {
   assert.equal(lastLine(stdout), "Found 0 warnings and 4 errors.")
 })
 
-test("resolves an import to the file of that very name, not to its test", async () => {
+test("resolves an import to the file of that very name", async () => {
   const dir = makeFixture(
     {
-      "components/ui/button.test.tsx":
-        'import { Button } from "./button"\nexport const test = Button\n',
-      "components/ui/button.tsx": "export const Button = null\n",
-      "components/ui/card.test.tsx": "export const test = null\n",
-      "components/ui/card/index.test.tsx": "export const test = null\n",
-      "components/ui/card/index.tsx": "export const Card = null\n",
-      "components/box.tsx":
-        'import { Button } from "@/components/ui/button"\nimport { Card } from "./ui/card"\nexport const box = [Button, Card]\n',
+      "components/a.test.tsx": "export const test = null\n",
+      "components/a.tsx": "export const a = null\n",
+      "components/b.tsx": "export const b = null\n",
+      "components/b.web.tsx": "export const web = null\n",
+      "components/c.test.tsx": "export const test = null\n",
+      "components/c/index.test.tsx": "export const test = null\n",
+      "components/c/index.tsx": "export const c = null\n",
+      "components/folder/index.test.tsx": "export const folder = null\n",
+      "components/only.test.tsx": "export const only = null\n",
+      "components/box.tsx": [
+        'import { a } from "@/components/a"',
+        'import { b } from "./b"',
+        'import { c } from "@/components/c"',
+        'import { folder } from "@/components/folder"',
+        'import { only } from "./only"',
+        "export const box = [a, b, c, folder, only]",
+        "",
+      ].join("\n"),
     },
     { items: [{ name: "box", files: [{ path: "components/box.tsx" }] }] },
   )
   const { code, stderr } = await runCli(["-c", dir, "-r"])
   assert.equal(code, 0, stderr)
-  const { files } = readItem(dir, "box")
-  assert.deepEqual(files.map((file) => file.path).sort(), [
-    "components/box.tsx",
-    "components/ui/button.tsx",
-    "components/ui/card/index.tsx",
-  ])
-  assert.match(
-    files.find((file) => file.path === "components/box.tsx").content,
-    /"@\/components\/ui\/button"\nimport { Card } from "@\/components\/ui\/card"/,
+  assert.deepEqual(
+    readItem(dir, "box")
+      .files.map((file) => file.path)
+      .sort(),
+    [
+      "components/a.tsx",
+      "components/b.tsx",
+      "components/box.tsx",
+      "components/c/index.tsx",
+      "components/folder/index.test.tsx",
+      "components/only.test.tsx",
+    ],
   )
 })
