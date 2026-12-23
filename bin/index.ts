@@ -179,8 +179,7 @@ const main = async () => {
     for (const filepath of [...registryFiles, ...inputRegistryItems]) {
       const itemName = transformer({ cwd, aliases, filepath }).name
       // ~ Skip a registry.json entry whose own file already failed, so its problems are listed once
-      if (inputRegistryItems.includes(filepath) && failed.includes(itemName))
-        continue
+      if (failed.includes(filepath)) continue
 
       let hasError = false
       const report = (check: Check, message: string) => {
@@ -420,8 +419,9 @@ const main = async () => {
             {} as Record<string, any>,
           )
 
-        schemaProblems(registryItem).forEach((message) =>
-          report("invalid-item", message),
+        // ~ Check the item as it is written: JSON leaves out an undefined value
+        schemaProblems(JSON.parse(JSON.stringify(registryItem))).forEach(
+          (message) => report("invalid-item", message),
         )
 
         if (hasError) {

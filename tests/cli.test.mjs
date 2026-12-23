@@ -707,3 +707,41 @@ test("lists every problem of a long list through a pipe", async () => {
   assert.ok(count >= 3000, lastLine(stdout))
   assert.equal(stderr.match(/error invalid-item/g).length, count)
 })
+
+test("writes the style item of a globals.css with @apply in :root", async () => {
+  const dir = makeFixture({
+    "app/globals.css":
+      ":root {\n  --radius: 1rem;\n  @apply antialiased;\n}\n.dark {\n  --radius: 2rem;\n}\n",
+    "components/box.tsx": "export const box = null\n",
+  })
+  const { code, stdout, stderr } = await runCli(["-c", dir])
+  assert.equal(code, 0, stderr)
+  assert.equal(lastLine(stdout), "Found 0 warnings and 0 errors.")
+  assert.deepEqual(readItem(dir, "style").cssVars, {
+    light: { radius: "1rem" },
+    dark: { radius: "2rem" },
+  })
+})
+
+test("builds a good item whose name differs from a failed one after the dot", async () => {
+  const dir = makeFixture(
+    {
+      "components/one.tsx":
+        'import { helper } from "@/lib/helper"\nexport const one = helper\n',
+      "components/two.tsx": "export const two = null\n",
+    },
+    {
+      items: [
+        { name: "theme.v1", files: [{ path: "components/one.tsx" }] },
+        { name: "theme.v2", files: [{ path: "components/two.tsx" }] },
+      ],
+    },
+  )
+  const { code, stdout } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 1)
+  assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.")
+  assert.deepEqual(
+    readItem(dir, "theme").files.map((file) => file.path),
+    ["components/two.tsx"],
+  )
+})
