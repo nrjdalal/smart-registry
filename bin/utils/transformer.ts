@@ -140,7 +140,7 @@ export const transformer = ({
         .replace(/\.[cm]?[jt]sx?$/, "")
         .replace(/\/index$/, ""),
     target:
-      own?.target ??
+      own?.target ||
       (originalFilepath.split("/").length > 1
         ? transformedPath
         : `~/${transformedPath}`),
