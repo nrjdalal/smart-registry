@@ -347,6 +347,39 @@ test("finds an import through an alias or a folder with special characters", asy
   )
 })
 
+test('finds an import through the path "*"', async () => {
+  const dir = makeFixture(
+    {
+      "tsconfig.json": JSON.stringify({
+        compilerOptions: { paths: { "*": ["./src/*"] } },
+      }),
+      "components/box.tsx":
+        'import { helper } from "lib/helper"\nexport const Box = helper\n',
+      "src/lib/helper.ts": "export const helper = () => null\n",
+    },
+    {
+      $schema: "https://ui.shadcn.com/schema/registry.json",
+      name: "test",
+      homepage: "https://example.com",
+      items: [
+        {
+          name: "box",
+          type: "registry:component",
+          files: [{ path: "components/box.tsx", type: "registry:component" }],
+        },
+      ],
+    },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
+  assert.equal(code, 0, `expected exit 0, got ${code}: ${stderr}`)
+  const { files } = readItem(dir, "box")
+  assert.deepEqual(
+    files.map((file) => file.path),
+    ["components/box.tsx", "src/lib/helper.ts"],
+  )
+  assert.match(files[0].content, /from "@\/lib\/helper"/)
+})
+
 test("reads an import in a comment or a template literal as text", async () => {
   const dir = makeFixture({
     "components/box.tsx": [
