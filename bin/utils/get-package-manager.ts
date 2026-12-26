@@ -13,7 +13,14 @@ export async function getPackageManager(
   if (packageManager === "bun") return "bun"
   if (packageManager === "deno") return "deno"
   if (!withFallback) {
-    return packageManager ?? "npm"
+    if (
+      packageManager === "yarn" ||
+      packageManager === "pnpm" ||
+      packageManager === "npm"
+    ) {
+      return packageManager
+    }
+    return "npm"
   }
 
   // Fallback to user agent if not detected.

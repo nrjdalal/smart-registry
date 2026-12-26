@@ -2,17 +2,20 @@ import fs from "node:fs"
 import path from "node:path"
 import { regex } from "@/constants/regex"
 import { typeResolver } from "@/utils/resolvers"
+import type { Declared } from "@/utils/transformer"
 
 export const dataResolver = async ({
   cwd,
   aliases,
   filepaths,
   resolved,
+  declared,
 }: {
   cwd: string
   aliases: Record<string, string>
   filepaths: string[]
   resolved?: Set<string>
+  declared?: Declared
 }) => {
   resolved = resolved ?? new Set<string>()
 
@@ -20,6 +23,8 @@ export const dataResolver = async ({
     dependencies: [] as string[],
     devDependencies: [] as string[],
     files: [] as string[],
+    missing: [] as { from: string; import: string; resolved: string }[],
+    missingFiles: [] as string[],
     content: {} as Record<string, string>,
   }
 
@@ -27,6 +32,12 @@ export const dataResolver = async ({
     if (resolved.has(filepath)) continue
 
     resolved.add(filepath)
+
+    // ~ Skip a source file that does not exist, so one broken path does not fail the item.
+    if (!fs.existsSync(path.resolve(cwd, filepath))) {
+      data.missingFiles.push(filepath)
+      continue
+    }
 
     data.files.push(filepath)
 
@@ -37,15 +48,17 @@ export const dataResolver = async ({
       )
     }
 
-    const { dependencies, devDependencies, files, transformations } =
+    const { dependencies, devDependencies, files, missing, transformations } =
       await typeResolver({
         cwd,
         aliases,
         filepath,
         content: data.content[filepath],
+        declared,
       })
 
     files.forEach((file) => data.files.push(file))
+    missing.forEach((entry) => data.missing.push(entry))
     dependencies.forEach((dependency) => data.dependencies.push(dependency))
     devDependencies.forEach((devDependency) =>
       data.devDependencies.push(devDependency),
@@ -53,12 +66,13 @@ export const dataResolver = async ({
   }
 
   for (const filepath of data.files) {
-    const { dependencies, devDependencies, files, content } =
+    const { dependencies, devDependencies, files, missing, content } =
       await dataResolver({
         cwd,
         aliases,
         filepaths: [filepath],
         resolved,
+        declared,
       })
 
     if (!data.content[filepath]) {
@@ -68,6 +82,7 @@ export const dataResolver = async ({
     }
 
     files.forEach((file) => data.files.push(file))
+    missing.forEach((entry) => data.missing.push(entry))
     dependencies.forEach((dependency) => data.dependencies.push(dependency))
     devDependencies.forEach((devDependency) =>
       data.devDependencies.push(devDependency),
@@ -78,12 +93,21 @@ export const dataResolver = async ({
   data.devDependencies = [...new Set(data.devDependencies)].sort()
   data.files = [...new Set(data.files)].sort()
 
+  const seenMissing = new Set<string>()
+  data.missing = data.missing.filter((entry) => {
+    const key = `${entry.from}|${entry.import}`
+    if (seenMissing.has(key)) return false
+    seenMissing.add(key)
+    return true
+  })
+
   for (const filepath of data.files) {
     const { transformations } = await typeResolver({
       cwd,
       aliases,
       filepath,
       content: data.content[filepath],
+      declared,
     })
 
     data.content[filepath] = data.content[filepath].replace(

@@ -90,6 +90,7 @@ Manual maintenance of `registry.json` files can lead to errors due to missing de
 - [Usage](#usage)
   - [Automatic Detection](#automatic-detection)
   - [Advanced Usage](#advanced-usage)
+  - [Errors and Warnings](#errors-and-warnings)
 - [How it Works](#how-it-works)
 - [Extending Properties](#extending-properties)
   - [With Zero-Configuration](#with-zero-configuration)
@@ -143,6 +144,19 @@ With disabled automatic detection:
   -p, --patterns-only     generate registry items for only given files/directories (default: false)
   -r, --registry-only     generate registry items for only given registry.json (default: false)
 
+Checks:
+  invalid-item            a built item that does not match the shadcn schema
+  missing-file            a source file named in registry.json that does not exist
+  missing-import          an import whose target does not exist
+
+Each check is an error by default: the item is not written and the exit code is 1.
+Name one check or "all", flags are read from left to right:
+  -W, --warn <name>       list it as a warning and still write the item
+  -A, --allow <name>      turn it off and still write the item
+  -D, --deny <name>       make it an error
+  --deny-warnings         exit 1 on a warning too
+  --quiet                 list errors only
+
 Codemods:
   --codemod-radix         migrate to unify "@radix-ui/react-*" imports to "radix-ui"
 
@@ -160,6 +174,23 @@ npx smart-registry path/to/file.ext path/to/directory ... --output json --cwd ap
 ```
 
 - `cwd` is useful when working with monorepos or multiple projects.
+
+### Errors and Warnings
+
+One broken item does not stop the build. Every other item is still built, every problem is listed, and the last line counts them. The exit code is `1` on any error, and an item with an error is not written. If you come from 1.x, read the [changelog](CHANGELOG.md) first.
+
+| Problem                                                                      | Default | Warn, and still write the item | Turn off            |
+| ---------------------------------------------------------------------------- | ------- | ------------------------------ | ------------------- |
+| `invalid-item`: a built item does not match the shadcn schema                | error   | `-W invalid-item`              | `-A invalid-item`   |
+| `missing-file`: a source file named in `registry.json` does not exist        | error   | `-W missing-file`              | `-A missing-file`   |
+| `missing-import`: an import's target does not exist (the import stays as is) | error   | `-W missing-import`            | `-A missing-import` |
+| an item that cannot be built                                                 | error   |                                |                     |
+
+Use `all` for every check: `npx smart-registry -W all`. Flags are read from left to right, so `-W all -D missing-import` leaves only `missing-import` an error. An item with none of its source files left is never written. `--deny-warnings` exits `1` on a warning too, and `--quiet` lists errors only.
+
+An item with no `name` cannot be built, so it is an error whatever the flags.
+
+If an item imports a generated file, generate that file before you run `smart-registry`, or pass `-W missing-import`.
 
 ## How it Works
 
@@ -191,6 +222,8 @@ public/
 ## Extending Properties
 
 You can add/extend the generated `public/r/registry.json` and `public/r/<registry-item>.json` files by creating a `registry.json` file in the root of your project. The properties in this file will be merged with the generated properties.
+
+A file's declared `target` is kept, and an import of that file follows it when the target is a plain path such as `lib/m.json`; a target starting with `~` or `@` keeps the guessed import. A leading `src/` is dropped from that import, since `@/` already points into `src/` in an app that has one. An import keeps a `.json` or `.css` extension and drops only a JS or TS one. A utils file that is still imported as `@/lib/utils` is left out of a multi-file item unless `--with-utils` is set.
 
 We will consider the dialog component with the following directory structure to demonstrate the extension of properties.
 
@@ -343,6 +376,8 @@ registry/
   ]
 }
 ```
+
+A `ui` file that is only imported and is named in `registryDependencies` is not copied into the item, and its own imports and packages are not read; `shadcn add` installs it from that registry. You need no local copy of it.
 
 <details><summary>Generated public/r/dialog.json</summary><br/>
 

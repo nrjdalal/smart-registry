@@ -1,14 +1,29 @@
 import path from "node:path"
 
+export type Declared = {
+  files?: { path: string; target?: string }[]
+  registryDependencies?: string[]
+}
+
 export const transformer = ({
   cwd,
   aliases,
   filepath,
+  declared,
 }: {
   cwd: string
   aliases: Record<string, string>
   filepath: string
+  declared?: Declared
 }) => {
+  const own = declared?.files?.find(
+    (file) =>
+      path.posix.normalize(file.path) === path.posix.normalize(filepath),
+  )
+  const plain =
+    typeof own?.target === "string" && /^[^~@/]/.test(own.target)
+      ? path.posix.normalize(own.target)
+      : undefined
   const originalFilepath = filepath
 
   for (const alias in aliases) {
@@ -120,14 +135,15 @@ export const transformer = ({
     name,
     import:
       "@/" +
-      transformedPath
+      (plain?.replace(/^src\//, "") ?? transformedPath)
         .replace(cwd + path.sep, "")
-        .replace(/\.[^/.]+$/, "")
+        .replace(/\.[cm]?[jt]sx?$/, "")
         .replace(/\/index$/, ""),
     target:
-      originalFilepath.split("/").length > 1
+      own?.target ||
+      (originalFilepath.split("/").length > 1
         ? transformedPath
-        : `~/${transformedPath}`,
+        : `~/${transformedPath}`),
     path: filepath,
   }
 }
