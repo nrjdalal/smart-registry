@@ -33,7 +33,7 @@ export const resolveAliasedImport = async ({
   const alias = Object.keys(aliases).find((alias) =>
     current.startsWith(alias.replace(/\.\//g, "").replace(/\.\.\//g, "")),
   )
-  if (alias && current.startsWith(alias)) {
+  if (alias !== undefined && current.startsWith(alias)) {
     current = aliases[alias] + current.slice(alias.length)
   }
   current = current.replace(/^\.\//g, "")
