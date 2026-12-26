@@ -556,6 +556,43 @@ test("keeps a declared target and the import that follows it", async () => {
   )
 })
 
+test("reads an empty target as no target", async () => {
+  const dir = makeFixture(
+    {
+      "components/box.tsx":
+        'import { Button } from "@/registry/new-york/ui/button"\nexport const Box = Button\n',
+      "registry/new-york/ui/button.tsx": "export const Button = () => null\n",
+    },
+    {
+      $schema: "https://ui.shadcn.com/schema/registry.json",
+      name: "test",
+      homepage: "https://example.com",
+      items: [
+        {
+          name: "box",
+          type: "registry:component",
+          files: [
+            { path: "components/box.tsx", type: "registry:component" },
+            {
+              path: "registry/new-york/ui/button.tsx",
+              type: "registry:ui",
+              target: "",
+            },
+          ],
+        },
+      ],
+    },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
+  assert.equal(code, 0, `expected exit 0, got ${code}: ${stderr}`)
+  const { files } = readItem(dir, "box")
+  assert.deepEqual(
+    files.map((file) => file.target),
+    ["components/box.tsx", "components/ui/new-york/button.tsx"],
+  )
+  assert.match(files[0].content, /from "@\/components\/ui\/new-york\/button"/)
+})
+
 test("keeps the inferred import when a declared target is not a plain path", async () => {
   const item = await buildDeclared({
     declaredPath: "../.generated/m.json",
