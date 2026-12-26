@@ -992,3 +992,61 @@ test("renames a file to kebab-case and follows its imports and re-exports", asyn
     code("use-thing"),
   )
 })
+
+const card = "components/card.tsx"
+const packages = ["clsx", "tailwind-merge"]
+const [plain, newYork] = ["lib/utils.ts", "registry/new-york/lib/utils.ts"]
+
+for (const [utils, target, args, targets, dependencies, from] of [
+  [plain, "~/lib/utils.ts", [], [card], [], "@/lib/utils"],
+  [plain, "src/lib/utils.ts", [], [card], [], "@/lib/utils"],
+  [plain, "./lib/utils.ts", [], [card], [], "@/lib/utils"],
+  [plain, "@lib/utils.ts", [], [card], [], "@/lib/utils"],
+  [newYork, "lib/utils.ts", [], [card], [], "@/lib/utils"],
+  [plain, "lib/cn.ts", [], [card, "lib/cn.ts"], packages, "@/lib/cn"],
+  [
+    plain,
+    "~/lib/utils.ts",
+    ["-u"],
+    [card, "~/lib/utils.ts"],
+    packages,
+    "@/lib/utils",
+  ],
+]) {
+  test(`${targets.length > 1 ? "keeps" : "leaves out"} ${utils} with the target ${target} (${args.join(" ") || "no flags"})`, async () => {
+    const dir = makeFixture(
+      {
+        [card]: `import { cn } from "@/${utils.replace(".ts", "")}"\nexport const Card = () => cn()\n`,
+        [utils]:
+          'import { clsx } from "clsx"\nimport { twMerge } from "tailwind-merge"\nexport const cn = (...inputs) => twMerge(clsx(inputs))\n',
+      },
+      {
+        $schema: "https://ui.shadcn.com/schema/registry.json",
+        name: "test",
+        homepage: "https://example.com",
+        items: [
+          {
+            name: "card",
+            type: "registry:component",
+            files: [
+              { path: card, type: "registry:component" },
+              { path: utils, type: "registry:lib", target },
+            ],
+          },
+        ],
+      },
+    )
+    const flags = ["-c", dir, "-o", "public/r", "-r", ...args]
+    const { code, stderr } = await runCli(flags)
+    assert.equal(code, 0, `expected exit 0, got ${code}: ${stderr}`)
+    const item = readItem(dir, "card")
+    assert.deepEqual(
+      {
+        targets: item.files.map((file) => file.target),
+        dependencies: item.dependencies ?? [],
+        from: item.files[0].content.match(/from "(.*)"/)[1],
+      },
+      { targets, dependencies, from },
+    )
+  })
+}

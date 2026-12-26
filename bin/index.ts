@@ -9,7 +9,7 @@ import { getAliases } from "@/utils/aliases"
 import { readLevels, type Check } from "@/utils/checks"
 import { getInputRegistry, listRegistryFiles } from "@/utils/files"
 import { dataResolver } from "@/utils/resolvers"
-import { transformer } from "@/utils/transformer"
+import { transformer, type Declared } from "@/utils/transformer"
 import { schemaProblems } from "@/utils/validate"
 import { green, red, yellow } from "yoctocolors"
 import { author, name, version } from "../package.json"
@@ -361,10 +361,23 @@ const main = async () => {
 
         if (registryItem.files.length) {
           if (registryItem.files.length > 1 && !values["with-utils"]) {
+            const read = (filepath: string, declared?: Declared) =>
+              transformer({ cwd, aliases, filepath, declared })
+            const isUtils = (file: { path: string }) =>
+              read(file.path).target === "lib/utils.ts"
             registryItem.files = registryItem.files.filter(
-              (file: { target: string }) => file.target !== "lib/utils.ts",
+              (file: { path: string; target: string }) =>
+                file.target !== "lib/utils.ts" &&
+                !(
+                  isUtils(file) &&
+                  read(file.path, existingConfig).import === "@/lib/utils"
+                ),
             )
-            if (registryItem.dependencies) {
+            // ~ A utils file that moved to another place still needs its packages
+            if (
+              registryItem.dependencies &&
+              !registryItem.files.some(isUtils)
+            ) {
               registryItem.dependencies = registryItem.dependencies.filter(
                 (dep: string) => !["clsx", "tailwind-merge"].includes(dep),
               )

@@ -22,7 +22,7 @@ export const transformer = ({
   )
   const plain =
     typeof own?.target === "string" && /^[^~@/]/.test(own.target)
-      ? own.target
+      ? path.posix.normalize(own.target)
       : undefined
   const originalFilepath = filepath
 
