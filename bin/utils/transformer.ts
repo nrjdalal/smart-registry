@@ -26,12 +26,12 @@ export const transformer = ({
       : undefined
   const originalFilepath = filepath
 
-  for (const alias in aliases) {
-    filepath = filepath.replace(
-      aliases[alias].replaceAll("./", "").replaceAll("../", ""),
-      "",
-    )
-  }
+  // ~ A target and an import are relative to the folder "@/" points at. A
+  // ~ folder's own alias, such as "@/components/*", names a folder inside it.
+  filepath = filepath.replace(
+    (aliases["@/"] ?? "").replaceAll("./", "").replaceAll("../", ""),
+    "",
+  )
 
   let transformedPath = filepath.startsWith("registry/")
     ? filepath
