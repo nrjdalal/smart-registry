@@ -1,17 +1,29 @@
 # Changelog
 
+## 2.0.1
+
+### Changes in the output
+
+- An alias for the folder of a whole app or package, such as `"@app/*": ["./app/*"]` or `"@/web/*": ["./apps/web/*"]`, no longer cuts that folder from a path when the alias is inside `@/` or has the name of its folder. With the first one, `app/components/card.tsx` now gets the target `app/components/card.tsx`, the type `registry:file` and the item name `app-card`, where 2.0.0 gives `components/card.tsx`, `registry:component` and `card`. An entry in `registry.json` that extends it needs the new name too.
+- In such a folder, an imported file such as `components/ui/button.tsx` is now copied into the item although `button` is in `registryDependencies`, or is a `missing-import` if you have no local copy, and `lib/utils.ts` is copied without `-u` (`--with-utils`) too. To get the result of 2.0.0 there, add an alias outside `@/` with another name for the same folder to `tsconfig.json`, such as `"@acme/app/*": ["./app/*"]`.
+
+### Fixes
+
+- An alias inside `@/`, such as `@/components/*`, or one with the name of its folder, such as `@features/*` on `./features/*`, no longer cuts that folder from a path. The files of an item get the right target, type and import, and an imported file with the target `components/ui/<name>.tsx` is no longer a `missing-import` when `<name>` is in `registryDependencies`. A detected file can get another item name, such as `button` in place of `ui-button`, and an entry in `registry.json` that extends it needs that name too.
+
 ## 2.0.0
 
 ### Breaking changes
 
 - **The exit code.** A run in which an item fails now exits with `1`, where 1.16.0 exits with `0`. An item with an error is not written, and every other item is still built. A CI step that runs `smart-registry` can turn red on the update. `-r` with nothing to build always exits with `1`: no items in `registry.json`, and no `:root` and `.dark` blocks in `globals.css`.
-- **The checks and their flags.** Three checks are errors by default: `invalid-item`, `missing-file` and `missing-import`. Use `-W` to list a check as a warning and still write the item, `-A` to turn it off, and `-D` to make it an error. `npx smart-registry -W all` turns all three into warnings, while an item that cannot be built stays an error. An item with none of its source files left is never written. `--deny-warnings` exits with `1` on a warning too, and `--quiet` lists errors only.
+- **The checks and their flags.** Three checks are errors by default: `invalid-item`, `missing-file` and `missing-import`. Use `-W` to list a check as a warning and still write the item, `-A` to turn it off, and `-D` to make it an error. `npx smart-registry -W all` turns all three into warnings, while an item that cannot be built stays an error. An item with none of its source files left is never written. `--deny-warnings` exits with `1` on a warning too, and `--quiet` lists errors only, while the last line still counts the warnings.
+- **Two item types.** An item of the type `registry:example` or `registry:internal` is now an `invalid-item` error, since shadcn's published schema leaves both types out. 1.16.0 builds such an item. `-W invalid-item` writes it with a warning.
 - **Node 22.** This is now the lowest version of Node.
 
 ### Changes in the output
 
-- A file keeps the `target` that `registry.json` gives it, and an import of that file follows a plain `target` such as `lib/m.json`.
-- A `ui` file that is only imported and is named in `registryDependencies` is no longer copied into the item, since `shadcn add` installs it from its own registry.
+- A file keeps the `target` that `registry.json` gives it, and an import of that file follows a plain `target` such as `lib/m.json`. In an item with more than one file, a file whose `target` in `registry.json` is `lib/utils.ts`, such as a utils file at `lib/cn.ts`, is left out unless `-u` (`--with-utils`) is set.
+- A file that is only imported is no longer copied into the item when its target is `components/ui/<name>.tsx` and `<name>` is in `registryDependencies`, since `shadcn add` installs it from its own registry.
 - An import keeps its extension, unless it is a JS or TS one.
 - An import of `button` takes `button.tsx`, not `button.test.tsx` or `button.css` beside it.
 - A field with no value (`null`) is left out of an item.

@@ -380,6 +380,141 @@ test('finds an import through the path "*"', async () => {
   assert.match(files[0].content, /from "@\/lib\/helper"/)
 })
 
+test("keeps the path when a folder has an alias of its own", async () => {
+  const tsconfig = JSON.stringify({
+    compilerOptions: {
+      paths: { "@/components/*": ["./components/*"], "@/*": ["./*"] },
+    },
+  })
+  const card =
+    'import { Button } from "@/components/ui/button"\n\nexport const Card = () => <Button />\n'
+  const item = (registryDependencies) => ({
+    name: "card",
+    type: "registry:component",
+    ...(registryDependencies && { registryDependencies }),
+    files: [{ path: "components/card.tsx", type: "registry:component" }],
+  })
+
+  const declared = makeFixture(
+    { "tsconfig.json": tsconfig, "components/card.tsx": card },
+    {
+      name: "x",
+      homepage: "https://example.com",
+      items: [item(["button"])],
+    },
+  )
+  const fromRegistry = await runCli(["-c", declared, "-o", "public/r", "-r"])
+  assert.equal(
+    fromRegistry.code,
+    0,
+    `expected exit 0, got ${fromRegistry.code}: ${fromRegistry.stderr}`,
+  )
+  const registryItem = readItem(declared, "card")
+  assert.deepEqual(
+    registryItem.files.map((file) => file.target),
+    ["components/card.tsx"],
+  )
+  assert.match(registryItem.files[0].content, /"@\/components\/ui\/button"/)
+
+  const local = makeFixture(
+    {
+      "tsconfig.json": tsconfig,
+      "components/card.tsx": card,
+      "components/ui/button.tsx": "export function Button() { return null }\n",
+    },
+    {
+      name: "x",
+      homepage: "https://example.com",
+      items: [item()],
+    },
+  )
+  const inferred = await runCli(["-c", local, "-o", "public/r", "-r"])
+  assert.equal(
+    inferred.code,
+    0,
+    `expected exit 0, got ${inferred.code}: ${inferred.stderr}`,
+  )
+  const inferredItem = readItem(local, "card")
+  assert.deepEqual(
+    inferredItem.files.map((file) => file.target),
+    ["components/card.tsx", "components/ui/button.tsx"],
+  )
+  assert.match(inferredItem.files[0].content, /"@\/components\/ui\/button"/)
+})
+
+test("cuts the folder of a root alias, not of a folder's own alias", async () => {
+  for (const [from, file, to, paths] of [
+    [
+      "~/components/card",
+      "app/components/card.tsx",
+      "components/card",
+      { "~/*": ["./app/*"] },
+    ],
+    [
+      "~/config/card",
+      "app/config/card.tsx",
+      "config/card",
+      { "~/*": ["./app/*"] },
+    ],
+    [
+      "@acme/ui/components/card",
+      "packages/ui/components/card.tsx",
+      "components/card",
+      { "@acme/ui/*": ["./packages/ui/*"] },
+    ],
+    [
+      "~/components/card",
+      "app/components/card.tsx",
+      "components/card",
+      { "~/components/*": ["./app/components/*"], "~/*": ["./app/*"] },
+    ],
+    [
+      "@/components/card",
+      "src/components/card.tsx",
+      "components/card",
+      { "@/components/*": ["./src/components/*"], "@/*": ["./src/*"] },
+    ],
+    [
+      "@features/card",
+      "features/card.tsx",
+      "features/card",
+      { "@features/*": ["./features/*"], "@/*": ["./*"] },
+    ],
+    [
+      "@/ui/card",
+      "components/shadcn/card.tsx",
+      "components/shadcn/card",
+      { "@/ui/*": ["./components/shadcn/*"], "@/*": ["./*"] },
+    ],
+  ]) {
+    const dir = makeFixture(
+      {
+        "tsconfig.json": JSON.stringify({ compilerOptions: { paths } }),
+        "components/box.tsx": `import { Card } from "${from}"\nexport const Box = Card\n`,
+        [file]: "export const Card = () => null\n",
+      },
+      {
+        name: "x",
+        homepage: "https://example.com",
+        items: [
+          {
+            name: "box",
+            type: "registry:component",
+            files: [{ path: "components/box.tsx", type: "registry:component" }],
+          },
+        ],
+      },
+    )
+    const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
+    assert.equal(code, 0, `${from}: ${stderr}`)
+    const { files } = readItem(dir, "box")
+    const box = files.find((entry) => entry.path === "components/box.tsx")
+    const card = files.find((entry) => entry.path === file)
+    assert.equal(card.target, `${to}.tsx`, from)
+    assert.ok(box.content.includes(`"@/${to}"`), `${from}: ${box.content}`)
+  }
+})
+
 test("reads an import in a comment or a template literal as text", async () => {
   const dir = makeFixture({
     "components/box.tsx": [
