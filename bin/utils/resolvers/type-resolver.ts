@@ -109,13 +109,23 @@ const textRanges = (content: string) => {
   return ranges
 }
 
-// ~ Import text in a comment, a string or a template is not an import of the file.
-const isText = (content: string, index: number, statement: string) => {
+// ~ Import statements of the code, not of a comment, a string or a template.
+export const importStatements = (content: string) => {
   const ranges = textRanges(content)
-  return [...statement.matchAll(/\bimport\b/g)].every((keyword) => {
-    const at = index + keyword.index
-    return ranges.some(({ start, end }) => start <= at && at < end)
-  })
+  const pattern = new RegExp(regex.imports)
+  const statements: { statement: string; index: number }[] = []
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(content))) {
+    const { index } = match
+    const range = ranges.find(({ start, end }) => start <= index && index < end)
+    // ~ A match that starts in text runs on into the code below it, so search again after that text.
+    if (range) {
+      pattern.lastIndex = range.end
+      continue
+    }
+    statements.push({ statement: match[0], index })
+  }
+  return statements
 }
 
 export const typeResolver = async ({
@@ -159,7 +169,7 @@ export const typeResolver = async ({
     return fromRegistry(file.target) && file
   }
 
-  for (const { 0: statement, index } of content.matchAll(regex.imports)) {
+  for (const { statement } of importStatements(content)) {
     let current = statement
       .match(/['"](.*)['"]/)?.[1]
       .replace(/\/\//g, "/") as string
@@ -175,7 +185,6 @@ export const typeResolver = async ({
         : await resolveRelativeImport({ cwd, filepath, current })
       // ~ Skip an import whose target does not exist, so one broken path does not fail the item.
       if (!fs.existsSync(path.resolve(cwd, current))) {
-        if (isText(content, index, statement)) continue
         const absent = absentFromRegistry(current)
         if (absent) {
           data.transformations[orignal] = absent

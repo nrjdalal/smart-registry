@@ -922,6 +922,45 @@ test("reports a missing import whatever comment stands before it", async () => {
   }
 })
 
+test("reads a real import that follows a comment holding the word import", async () => {
+  const files = (third) => ({
+    "lib/a.css": "body {}\n",
+    "lib/a.ts": [
+      "// import order matters",
+      'import "./a.css"',
+      third,
+      'import { nanoid } from "nanoid"',
+      "",
+      "export const a = [nanoid]",
+      "",
+    ].join("\n"),
+  })
+  const registry = {
+    name: "test",
+    homepage: "https://example.com",
+    items: [
+      {
+        name: "a",
+        type: "registry:lib",
+        files: [{ path: "lib/a.ts", type: "registry:lib" }],
+      },
+    ],
+  }
+
+  const dir = makeFixture(files('import { z } from "zod"'), registry)
+  const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
+  assert.equal(code, 0, `expected exit 0, got ${code}: ${stderr}`)
+  assert.deepEqual(readItem(dir, "a").dependencies, ["nanoid", "zod"])
+
+  const missing = makeFixture(files('import x from "./gone"'), registry)
+  const run = await runCli(["-c", missing, "-o", "public/r", "-r"])
+  assert.equal(run.code, 1)
+  assert.match(
+    run.stderr,
+    /error missing-import: "\.\/gone" in lib\/a\.ts resolves to lib\/gone, which does not exist/,
+  )
+})
+
 test("reads a broken relative import as missing-import", async () => {
   const files = {
     "components/box.tsx": [
