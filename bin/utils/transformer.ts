@@ -26,11 +26,11 @@ export const transformer = ({
       : undefined
   const originalFilepath = filepath
 
-  // ~ Cut the folder of a root alias, such as "@/*" or "~/*", but not of a folder's own alias, such as "@/components/*" or "@features/*".
+  // ~ Cut the folder of each alias, but not of one inside "@/", such as "@/components/*", or one with the name of its folder, such as "@features/*".
   for (const alias in aliases) {
     const folder = aliases[alias].replaceAll("./", "").replaceAll("../", "")
-    const name = alias.match(/([\w-]+)\/$/)?.[1]
-    if (/^@\/./.test(alias) || (name && `/${folder}`.endsWith(`/${name}/`)))
+    const named = alias.replace(/^\W+/, "")
+    if (/^@\/./.test(alias) || (named && `/${folder}`.endsWith(`/${named}`)))
       continue
     filepath = filepath.replace(folder, "")
   }

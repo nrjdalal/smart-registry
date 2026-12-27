@@ -458,9 +458,15 @@ test("cuts the folder of a root alias, not of a folder's own alias", async () =>
     ],
     [
       "@acme/ui/components/card",
-      "packages/ui/src/components/card.tsx",
+      "packages/ui/components/card.tsx",
       "components/card",
-      { "@acme/ui/*": ["./packages/ui/src/*"] },
+      { "@acme/ui/*": ["./packages/ui/*"] },
+    ],
+    [
+      "~/components/card",
+      "app/components/card.tsx",
+      "components/card",
+      { "~/components/*": ["./app/components/*"], "~/*": ["./app/*"] },
     ],
     [
       "@/components/card",
@@ -473,6 +479,12 @@ test("cuts the folder of a root alias, not of a folder's own alias", async () =>
       "features/card.tsx",
       "features/card",
       { "@features/*": ["./features/*"], "@/*": ["./*"] },
+    ],
+    [
+      "@/ui/card",
+      "components/shadcn/card.tsx",
+      "components/shadcn/card",
+      { "@/ui/*": ["./components/shadcn/*"], "@/*": ["./*"] },
     ],
   ]) {
     const dir = makeFixture(
