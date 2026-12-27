@@ -5,7 +5,7 @@
 ### Fixes
 
 - An alias inside `@/`, such as `@/components/*`, or one with the name of its folder, such as `@features/*` on `./features/*`, no longer cuts that folder from a path. The files of an item get the right target, type and import, and a `ui` file named in `registryDependencies` is no longer a `missing-import`. A detected file can get another item name, such as `button` in place of `ui-button`.
-- One rare case changes the other way: a project with `"@app/*": ["./app/*"]` and no `@/*`. The folder `app/` now stays in a path, so a file can get the type `registry:file`, and a `ui` file named in `registryDependencies` with no local copy is a `missing-import`. Add `"@/*": ["./app/*"]` to `tsconfig.json` to get the result of 2.0.0.
+- One rare case changes the other way: an alias of either kind, where its folder is a root of its own, such as `"@app/*": ["./app/*"]` or `"@/web/*": ["./apps/web/*"]`. The folder now stays in a path, so a file can get the type `registry:file`, and a `ui` file named in `registryDependencies` with no local copy is a `missing-import`. To get the result of 2.0.0, add an alias outside `@/` with another name for the same folder to `tsconfig.json`, such as `"@acme/app/*": ["./app/*"]`.
 
 ## 2.0.0
 
