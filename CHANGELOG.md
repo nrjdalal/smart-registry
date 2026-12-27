@@ -4,11 +4,12 @@
 
 ### Changes in the output
 
-- An alias for the folder of a whole app or package, such as `"@app/*": ["./app/*"]` or `"@/web/*": ["./apps/web/*"]`, no longer cuts that folder from a path when the alias is inside `@/` or has the name of its folder. With the first one, `app/components/card.tsx` now gets the target `app/components/card.tsx`, the type `registry:file` and the item name `app-card` (an entry in `registry.json` that extends it needs that name too), where 2.0.0 gives `components/card.tsx`, `registry:component` and `card`. In such a folder, a `.tsx` file in `ui` that is named in `registryDependencies` is copied into the item, or is a `missing-import` if you have no local copy, and `lib/utils.ts` is copied without `-u` too. To get the result of 2.0.0, add an alias outside `@/` with another name for the same folder to `tsconfig.json`, such as `"@acme/app/*": ["./app/*"]`.
+- An alias for the folder of a whole app or package, such as `"@app/*": ["./app/*"]` or `"@/web/*": ["./apps/web/*"]`, no longer cuts that folder from a path when the alias is inside `@/` or has the name of its folder. With the first one, `app/components/card.tsx` now gets the target `app/components/card.tsx`, the type `registry:file` and the item name `app-card`, where 2.0.0 gives `components/card.tsx`, `registry:component` and `card`. An entry in `registry.json` that extends it needs the new name too.
+- In such a folder, a `.tsx` file in `ui` that is named in `registryDependencies` is now copied into the item, or is a `missing-import` if you have no local copy, and `lib/utils.ts` is copied without `-u` (`--with-utils`) too. To get the result of 2.0.0 there, add an alias outside `@/` with another name for the same folder to `tsconfig.json`, such as `"@acme/app/*": ["./app/*"]`.
 
 ### Fixes
 
-- An alias inside `@/`, such as `@/components/*`, or one with the name of its folder, such as `@features/*` on `./features/*`, no longer cuts that folder from a path. The files of an item get the right target, type and import, and a `.tsx` file in `ui` that is named in `registryDependencies` is no longer a `missing-import`. A detected file can get another item name, such as `button` in place of `ui-button`.
+- An alias inside `@/`, such as `@/components/*`, or one with the name of its folder, such as `@features/*` on `./features/*`, no longer cuts that folder from a path. The files of an item get the right target, type and import, and a `.tsx` file in `ui` that is named in `registryDependencies` is no longer a `missing-import`. A detected file can get another item name, such as `button` in place of `ui-button`, and an entry in `registry.json` that extends it needs that name too.
 
 ## 2.0.0
 
