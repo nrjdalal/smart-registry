@@ -377,7 +377,7 @@ registry/
 }
 ```
 
-A `.tsx` file in `ui` that is only imported and is named in `registryDependencies` is not copied into the item, and its own imports and packages are not read; `shadcn add` installs it from that registry. You need no local copy of it.
+A file that is only imported is not copied into the item when its target is `components/ui/<name>.tsx` and `<name>` is in `registryDependencies`. Its own imports and packages are not read; `shadcn add` installs it from that registry. You need no local copy of it.
 
 <details><summary>Generated public/r/dialog.json</summary><br/>
 
