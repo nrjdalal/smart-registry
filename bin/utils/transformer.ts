@@ -26,11 +26,13 @@ export const transformer = ({
       : undefined
   const originalFilepath = filepath
 
+  // ~ Cut the folder of each alias, but not of one inside "@/", such as "@/components/*", or one with the name of its folder, such as "@features/*".
   for (const alias in aliases) {
-    filepath = filepath.replace(
-      aliases[alias].replaceAll("./", "").replaceAll("../", ""),
-      "",
-    )
+    const folder = aliases[alias].replaceAll("./", "").replaceAll("../", "")
+    const named = alias.replace(/^\W+/, "")
+    if (/^@\/./.test(alias) || (named && `/${folder}`.endsWith(`/${named}`)))
+      continue
+    filepath = filepath.replace(folder, "")
   }
 
   let transformedPath = filepath.startsWith("registry/")
