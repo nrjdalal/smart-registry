@@ -186,7 +186,7 @@ One broken item does not stop the build. Every other item is still built, every 
 | `missing-import`: an import's target does not exist (the import stays as is) | error   | `-W missing-import`            | `-A missing-import` |
 | an item that cannot be built                                                 | error   |                                |                     |
 
-Use `all` for every check: `npx smart-registry -W all`. Flags are read from left to right, so `-W all -D missing-import` leaves only `missing-import` an error. An item with none of its source files left is never written. `--deny-warnings` exits `1` on a warning too, and `--quiet` lists errors only.
+Use `all` for every check: `npx smart-registry -W all`. Flags are read from left to right, so `-W all -D missing-import` leaves only `missing-import` an error. An item with none of its source files left is never written. `--deny-warnings` exits `1` on a warning too, and `--quiet` lists errors only, while the last line still counts the warnings.
 
 An item with no `name` cannot be built, so it is an error whatever the flags.
 
@@ -377,7 +377,7 @@ registry/
 }
 ```
 
-A `ui` file that is only imported and is named in `registryDependencies` is not copied into the item, and its own imports and packages are not read; `shadcn add` installs it from that registry. You need no local copy of it.
+A `.tsx` file in `ui` that is only imported and is named in `registryDependencies` is not copied into the item, and its own imports and packages are not read; `shadcn add` installs it from that registry. You need no local copy of it.
 
 <details><summary>Generated public/r/dialog.json</summary><br/>
 
