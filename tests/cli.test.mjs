@@ -442,6 +442,67 @@ test("keeps the path when a folder has an alias of its own", async () => {
   assert.match(inferredItem.files[0].content, /"@\/components\/ui\/button"/)
 })
 
+test("cuts the folder of a root alias, not of a folder's own alias", async () => {
+  for (const [from, file, to, paths] of [
+    [
+      "~/components/card",
+      "app/components/card.tsx",
+      "components/card",
+      { "~/*": ["./app/*"] },
+    ],
+    [
+      "~/config/card",
+      "app/config/card.tsx",
+      "config/card",
+      { "~/*": ["./app/*"] },
+    ],
+    [
+      "@acme/ui/components/card",
+      "packages/ui/src/components/card.tsx",
+      "components/card",
+      { "@acme/ui/*": ["./packages/ui/src/*"] },
+    ],
+    [
+      "@/components/card",
+      "src/components/card.tsx",
+      "components/card",
+      { "@/components/*": ["./src/components/*"], "@/*": ["./src/*"] },
+    ],
+    [
+      "@features/card",
+      "features/card.tsx",
+      "features/card",
+      { "@features/*": ["./features/*"], "@/*": ["./*"] },
+    ],
+  ]) {
+    const dir = makeFixture(
+      {
+        "tsconfig.json": JSON.stringify({ compilerOptions: { paths } }),
+        "components/box.tsx": `import { Card } from "${from}"\nexport const Box = Card\n`,
+        [file]: "export const Card = () => null\n",
+      },
+      {
+        name: "x",
+        homepage: "https://example.com",
+        items: [
+          {
+            name: "box",
+            type: "registry:component",
+            files: [{ path: "components/box.tsx", type: "registry:component" }],
+          },
+        ],
+      },
+    )
+    const { code, stderr } = await runCli(["-c", dir, "-o", "public/r", "-r"])
+    assert.equal(code, 0, `${from}: ${stderr}`)
+    const { files } = readItem(dir, "box")
+    const box = files.find((entry) => entry.path === "components/box.tsx")
+    const card = files.find((entry) => entry.path === file)
+    assert.equal(card.target, `${to}.tsx`, from)
+    assert.ok(box.content.includes(`"@/${to}"`), `${from}: ${box.content}`)
+  }
+})
+
 test("reads an import in a comment or a template literal as text", async () => {
   const dir = makeFixture({
     "components/box.tsx": [

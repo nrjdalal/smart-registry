@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.1
+
+### Fixes
+
+- An alias for one folder, such as `@/components/*` beside `@/*`, no longer cuts that folder from a path. The files of an item get the right target, type and import, and a `ui` file named in `registryDependencies` is no longer a `missing-import`. A detected file can get another item name, such as `button` in place of `ui-button`.
+
 ## 2.0.0
 
 ### Breaking changes
