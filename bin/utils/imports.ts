@@ -7,19 +7,21 @@ type Place = { start: number; end: number }
 // ~ A line for each file that does not parse.
 export const unparsed = new Set<string>()
 
-const parse = (filename: string, content: string, offset = 0) => {
+const parse = (filename: string, content: string) => {
   const { errors, module, program } = parseSync(filename, content, {
     // ~ A .js file can hold JSX.
     lang: /\.[cm]?js$/i.test(filename) ? "jsx" : undefined,
   })
   const quoted: Place[] = module.staticImports.map((node) => node.moduleRequest)
   // ~ The parser's list leaves out an import inside "declare module" and import foo = require().
-  for (const node of program.body.flatMap((node) =>
+  for (const outer of program.body.flatMap((node) =>
     node.type === "TSModuleDeclaration" ? (node.body?.body ?? []) : [node],
   )) {
-    if (node.type === "ImportDeclaration") quoted.push(node.source)
+    const node =
+      outer.type === "ExportNamedDeclaration" ? outer.declaration : outer
+    if (node?.type === "ImportDeclaration") quoted.push(node.source)
     if (
-      node.type === "TSImportEqualsDeclaration" &&
+      node?.type === "TSImportEqualsDeclaration" &&
       node.moduleReference.type === "TSExternalModuleReference"
     )
       quoted.push(node.moduleReference.expression)
@@ -27,8 +29,8 @@ const parse = (filename: string, content: string, offset = 0) => {
   return {
     error: errors[0]?.message,
     places: quoted.map(({ start, end }) => ({
-      start: offset + start + 1,
-      end: offset + end - 1,
+      start: start + 1,
+      end: end - 1,
     })),
   }
 }
@@ -40,11 +42,6 @@ const match = (pattern: RegExp, content: string): Place[] =>
   })
 
 const findImports = (filepath: string, content: string) => {
-  if (/\.mdx?$/i.test(filepath))
-    return [...content.matchAll(regex.markdown)].flatMap(
-      ({ 0: text, 1: fence, index }) =>
-        fence ? [] : parse("text.tsx", text, index).places,
-    )
   if (/\.[cm]?[jt]sx?$/i.test(filepath)) {
     const { error, places } = parse(filepath, content)
     if (!error) return places
@@ -52,7 +49,10 @@ const findImports = (filepath: string, content: string) => {
       `${filepath} does not parse (${error}), so its imports are read as plain text`,
     )
   }
-  return match(regex.imports, content)
+  return match(
+    /\.mdx?$/i.test(filepath) ? regex.markdown : regex.imports,
+    content,
+  )
 }
 
 // ~ The path of each import, in the order of the file. Import text that is no import is example code.
@@ -64,7 +64,7 @@ export const readImports = (filepath: string, content: string) => {
     found.set(place.start, { ...place, isExample: false })
   return (
     [...found.values()]
-      // ~ Prose such as "import things" has no path.
+      // ~ import "" has no path.
       .filter(({ start, end }) => start < end)
       .sort((a, b) => a.start - b.start)
       .map((place) => ({

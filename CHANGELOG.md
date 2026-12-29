@@ -2,13 +2,14 @@
 
 ## 2.1.0
 
-The imports of a JS or TS file are now read by a parser, [oxc-parser](https://oxc.rs/docs/guide/usage/parser), and no longer by a text pattern.
+The imports of a JS or TS file are now read by a parser, [oxc-parser](https://oxc.rs/docs/guide/usage/parser), and no longer by a text pattern. It needs Node 22.12.0 or later, so that is now the lowest version.
 
 ### Changes in the output
 
-- The packages and files of an item come from real imports alone. Import text in a comment, a string, a template or a code fence of a Markdown file adds none. Its path is still rewritten, such as `@/registry/ui/button` to `@/components/ui/button`, if that file exists.
+- The packages and files of an item come from real imports alone. In a JS or TS file, import text in a comment, a string or a template adds none. The path in such text is still rewritten, such as `@/registry/ui/button` to `@/components/ui/button`, if that file exists.
+- In any other file, such as `.md`, `.vue`, `.css` or `.json`, and in a JS or TS file that does not parse, an import counts only where a statement can start: at the start of a line, or after `;`, `{`, `}`, `>` or a closed comment. So one in a string or in the middle of a sentence adds nothing. One in a code fence of a Markdown file adds nothing either.
+- In those files, an import at the start of a line in a template of several lines counts as a real one. If its file does not exist, the item is now a `missing-import`, where 2.0.1 passes over it.
 - `import foo = require("x")` adds its package or its file to the item.
-- The lowest version of Node is now 22.12.0.
 
 ### Fixes
 
