@@ -1,6 +1,5 @@
 import fs from "node:fs"
 import path from "node:path"
-import { regex } from "@/constants/regex"
 import { typeResolver } from "@/utils/resolvers"
 import type { Declared } from "@/utils/transformer"
 
@@ -102,25 +101,23 @@ export const dataResolver = async ({
   })
 
   for (const filepath of data.files) {
-    const { transformations } = await typeResolver({
+    const content = data.content[filepath]
+    const { imports, transformations } = await typeResolver({
       cwd,
       aliases,
       filepath,
-      content: data.content[filepath],
+      content,
       declared,
     })
 
-    data.content[filepath] = data.content[filepath].replace(
-      regex.imports,
-      (current) => {
-        const match = current.match(/['"](.*)['"]/)
-
-        if (match && transformations[match[1]]) {
-          return current.replace(match[1], transformations[match[1]].import)
-        }
-        return current
-      },
-    )
+    let rewritten = ""
+    let at = 0
+    for (const { path, start, end } of imports) {
+      if (!transformations[path]) continue
+      rewritten += content.slice(at, start) + transformations[path].import
+      at = end
+    }
+    data.content[filepath] = rewritten + content.slice(at)
   }
 
   return data

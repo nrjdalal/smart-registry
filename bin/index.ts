@@ -8,6 +8,7 @@ import { registryOrder } from "@/constants/orders"
 import { getAliases } from "@/utils/aliases"
 import { readLevels, type Check } from "@/utils/checks"
 import { getInputRegistry, listRegistryFiles } from "@/utils/files"
+import { unparsed } from "@/utils/imports"
 import { dataResolver } from "@/utils/resolvers"
 import { transformer, type Declared } from "@/utils/transformer"
 import { schemaProblems } from "@/utils/validate"
@@ -572,6 +573,8 @@ const main = async () => {
 
     // ~ Log each problem, then count them all
     console.log()
+    if (!values.quiet)
+      unparsed.forEach((line) => console.warn(yellow(`- ${line}`)))
     problems.forEach(({ level, message }) => {
       if (level === "error") console.error(red(`- ${message}`))
       else if (!values.quiet) console.warn(yellow(`- ${message}`))

@@ -1,6 +1,6 @@
 {
   "name": "smart-registry",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "A zero-configuration (no registry.json required), shadcn add / open in v0 compatible registry builder.",
   "keywords": [
     "shadcn",
@@ -35,7 +35,7 @@
     "dev": "tsdown --watch",
     "prepare": "npx simple-git-hooks",
     "test": "bash scripts/test.sh",
-    "test:unit": "npm run build && node --test \"tests/**/*.test.mjs\""
+    "test:unit": "bun test --timeout 30000"
   },
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged",
@@ -60,6 +60,7 @@
     "@antfu/ni": "^30.6.0",
     "ajv": "^8.20.0",
     "execa": "^10.0.0",
+    "oxc-parser": "^0.165.1",
     "strip-json-comments": "^5.0.1",
     "tinyglobby": "^0.2.12",
     "yoctocolors": "^2.1.1"
@@ -77,6 +78,6 @@
     "typescript": "^7.1.2"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   }
 }
