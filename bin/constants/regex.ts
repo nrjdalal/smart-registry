@@ -8,7 +8,7 @@ const statement = (name: string) =>
 // ~ Between the braces of an import, a comment is one piece, since it can hold a lone brace.
 const names = String.raw`[^{}/]|//[^\n]*\n|/\*(?:(?!\*/)[\s\S])*\*/`
 
-// ~ A comment opens at the start of a line, "/*" after a ";", a brace or a comment too, and "<!--" after a tag. In prose and paths, such as "//host" or "under /*", it is text.
+// ~ A comment opens at the start of a line, "/*" after a ";", a brace or a comment too, and "<!--" after a tag. In prose, such as "//host" or "under /*", it is text.
 const comment =
   /^[ \t]*\/\/.*|\/\*(?<=(?:^|[;{}]|\*\/)\s*\/\*)[\s\S]*?\*\/|<!--(?<=(?:^|>)\s*<!--)[\s\S]*?-->/
     .source

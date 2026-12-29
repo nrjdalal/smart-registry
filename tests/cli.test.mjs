@@ -1726,6 +1726,20 @@ for (const [name, file, source] of [
       `Open it with \`<!--\` here.\n\nimport { B } from "${path}"\n\n<!-- note -->\n`,
   ],
   [
+    "comments outside the braces of the import",
+    "components/box.vue",
+    (path) =>
+      `import B, // the button\n  { C } from "${path}"\nimport D, /* the box */ { E } from "./box.css"\n`,
+  ],
+  [
+    "a code fence after each list mark, with a longer end",
+    "components/box.mdx",
+    (path) =>
+      ["-", "*", "+", "1.", "1)"]
+        .map((mark) => `${mark} ~~~tsx\n   import "zod"\n   ~~~~\n\n`)
+        .join("") + `import { B } from "${path}"\n`,
+  ],
+  [
     "/* in a sentence",
     "components/box.mdx",
     (path) =>
