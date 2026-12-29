@@ -209,7 +209,7 @@ registry/
 ```
 
 1. `Smart Registry` will scan the `registry` directory and its sub-directories to find all the files (if no `registry` directory is found, it will scan the `components` or `src/components` directory).
-2. For each file, it will generate a `<registry-item>.json` file by reading the file's content and extracting the imports for registry dependencies, dependencies, and files recursively. In a JS or TS file, import text in a comment, a string or a template adds nothing to the item, but its path is rewritten too. The same holds for a code fence in a `.md` or `.mdx` file. In each file that is not JS or TS, such as `.vue`, or in a JS or TS file that does not parse, some import text still counts as real, such as an import at the start of a line in a template of several lines. The [changelog](CHANGELOG.md) lists the usual kinds.
+2. For each file, it will generate a `<registry-item>.json` file by reading the file's content and extracting the imports for registry dependencies, dependencies, and files recursively. In a JS or TS file that parses, import text in a comment, a string or a template adds nothing to the item, but its path is rewritten too, if that file exists. The same holds for a code fence in a `.md` or `.mdx` file. In each file that is not JS or TS, such as `.vue`, or in a JS or TS file that does not parse, some import text still counts as real, such as an import at the start of a line in a template of several lines. The [changelog](CHANGELOG.md) lists the usual kinds.
 3. It will then generate a `registry.json` file by combining all the `<registry-item>.json` files with all the properties required for `shadcn add` or `open in v0`.
 
 ```plaintext

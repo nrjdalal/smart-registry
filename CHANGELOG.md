@@ -6,7 +6,7 @@ The imports of a JS or TS file are now read by a parser, [oxc-parser](https://ox
 
 ### Changes in the output
 
-- The packages and files of an item come from real imports alone. In a JS or TS file, import text in a comment, a string or a template adds none. The path in such text is still rewritten, such as `@/registry/ui/button` to `@/components/ui/button`, if that file exists.
+- The packages and files of an item come from real imports alone. In a JS or TS file that parses, import text in a comment, a string or a template adds none. The path in such text is still rewritten, such as `@/registry/ui/button` to `@/components/ui/button`, if that file exists.
 - In any other file, such as `.md`, `.vue`, `.css` or `.json`, and in a JS or TS file that does not parse, an import counts only where a statement can start: at the start of a line, or after `;`, `{`, `}`, `>` or a closed comment. So one in the middle of a string or a sentence adds nothing. One in a code fence of a Markdown file adds nothing either.
 - In those files, some import text still counts as real, such as one at the start of a line in a template of several lines, one in a string right after a `;`, `{`, `}` or `>`, such as `"<script>import x from './x'"`, and one at the start of a line in a `/* */` or `<!-- -->` comment that opens after other text on its line. If the file does not exist, the item is now a `missing-import`, where 2.0.1 passes over it.
 - In those files, an import is not found if a comment outside its braces holds the word `import`, as in `import a, /* import b */ { c } from "x"`.
@@ -16,15 +16,10 @@ The imports of a JS or TS file are now read by a parser, [oxc-parser](https://ox
 
 ### Fixes
 
+- An import is read whatever a comment above it says, including the word `import`. Its package is listed in the item, and a file it imports that does not exist is a `missing-import`.
 - In a JS or TS file that parses, a real import is read whatever stands above it or in it: JSX text such as `image/*` or `import things`, a lone backtick, a comment that holds `from "x"`, or `import foo = require("x")`.
 - A comment such as `// import order` above `"use client"`, `import()` or `export * from "./a"` no longer adds a package or a file by accident, and one with a lone quote no longer stops the item.
 - A JS or TS file that does not parse is named in the output, with the reason. Its imports are still read, by the text pattern.
-
-## 2.0.2
-
-### Fixes
-
-- An import is read whatever a comment above it says, including the word `import`. Its package is listed in the item, and a file it imports that does not exist is a `missing-import`.
 
 ## 2.0.1
 
