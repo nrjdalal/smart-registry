@@ -1699,6 +1699,40 @@ for (const [name, file, source] of [
     (path) => `Type \`\`\` to open a block.\n\nimport { B } from "${path}"\n`,
   ],
   [
+    "a line that starts with code in three backticks",
+    "components/box.mdx",
+    (path) => `\`\`\` a \`\`\` is code.\n\nimport { B } from "${path}"\n`,
+  ],
+  [
+    "a code fence that never closes below it",
+    "components/box.mdx",
+    (path) => `import { B } from "${path}"\n\n\`\`\`tsx\nimport "zod"\n`,
+  ],
+  [
+    "<!-- in the code of a sentence",
+    "components/box.mdx",
+    (path) =>
+      `Open it with \`<!--\` here.\n\nimport { B } from "${path}"\n\n<!-- note -->\n`,
+  ],
+  [
+    "/* in a sentence",
+    "components/box.mdx",
+    (path) =>
+      `Every route under /* needs auth.\n\nimport { B } from "${path}"\n\n{/* note */}\n`,
+  ],
+  [
+    "/* and <!-- in the text of a tag",
+    "components/box.vue",
+    (path) =>
+      `<p>under /* or <!-- here</p>\nimport { B } from "${path}"\n/* a */\n<!-- b -->\n`,
+  ],
+  [
+    "a brace in a comment inside the braces of the import",
+    "components/box.vue",
+    (path) =>
+      `import {\n  A, // the {\n  B, /* } */\n} from "${path}"\nimport "./box.css"\n`,
+  ],
+  [
     "an indented script",
     "components/box.md",
     (path) => `<script setup>\n  import { B } from "${path}"\n</script>\n`,
@@ -1734,7 +1768,7 @@ for (const [name, file, source] of [
     "code fences in a list, in a quote and in a longer fence",
     "components/box.mdx",
     (path) =>
-      `1. \`\`\`tsx\n   import "zod"\n   \`\`\`\n\n> ~~~tsx\n> import "zod"\n> ~~~\n\n\`\`\`\`md\n\`\`\`tsx\nimport "zod"\n\`\`\`\n\`\`\`\`\n\nimport { B } from "${path}"\n`,
+      `1. \`\`\`tsx\n   import "zod"\n   \`\`\`\n\n- \`\`\`tsx\n  import "zod"\n  \`\`\`\n\n> ~~~tsx\n> import "zod"\n> ~~~\n\n\`\`\`\`md\n\`\`\`tsx\nimport "zod"\n\`\`\`\n\`\`\`\`\n\nimport { B } from "${path}"\n`,
   ],
   [
     "a brace on the same line",
@@ -1840,6 +1874,21 @@ for (const [name, file, source] of [
     (path) => `["a\\nimport { B } from '${path}'"]\n`,
   ],
   [
+    "a comment after code of a .vue file",
+    "components/box.vue",
+    (path) => `foo() /* import { B } from "${path}" */\n`,
+  ],
+  [
+    "a comment after a tag of a .vue file",
+    "components/box.vue",
+    (path) => `<p><!--\nimport { B } from "${path}"\n--></p>\n`,
+  ],
+  [
+    "a comment after code of a stylesheet",
+    "components/main.css",
+    (path) => `.a { color: red; } /*\n@import "${path}";\n*/\n`,
+  ],
+  [
     "a comment of an .mdx file",
     "components/box.mdx",
     (path) => `{/*\nimport { B } from "${path}"\n*/}\n`,
@@ -1880,6 +1929,11 @@ for (const [name, file, line] of [
     "a name that ends in import on every line",
     "components/box.tsx",
     (i) => `const a${i}_import = 1\n`,
+  ],
+  [
+    "a brace in a comment on every line below an open import",
+    "components/box.vue",
+    (i) => `${i ? "" : "import {\n"}a${i}, // the {\n`,
   ],
   [
     "@import and no path on every second line",
