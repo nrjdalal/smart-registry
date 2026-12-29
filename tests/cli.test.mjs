@@ -1604,6 +1604,11 @@ for (const [name, source, dependencies] of [
     ["nanoid", "zod"],
   ],
   [
+    "export import foo = require()",
+    'export import foo = require("nanoid")\n',
+    ["nanoid"],
+  ],
+  [
     "import A = B.C",
     'import * as B from "nanoid"\nimport A = B.C\n',
     ["nanoid"],
@@ -1687,15 +1692,207 @@ test("follows example code of a registryDependencies file only if it exists", as
   }
 })
 
-for (const [file, line] of [
-  ["components/box.tsx", (i) => `// import order ${i}\nconst a${i} = ${i}\n`],
-  ["components/box.css", (i) => `/* import order ${i} */\n.a${i} {}\n`],
+for (const [name, file, source] of [
+  [
+    "prose that holds three backticks",
+    "components/box.mdx",
+    (path) => `Type \`\`\` to open a block.\n\nimport { B } from "${path}"\n`,
+  ],
+  [
+    "an indented script",
+    "components/box.md",
+    (path) => `<script setup>\n  import { B } from "${path}"\n</script>\n`,
+  ],
+  [
+    "a byte order mark",
+    "components/box.mdx",
+    (path) => `\uFEFFimport { B } from "${path}"\n`,
+  ],
+  [
+    "a code fence with a blank line right below an import",
+    "components/box.mdx",
+    (path) =>
+      `import "./box.css"\n\`\`\`tsx\nconst a = 1\n\nimport "zod"\n\`\`\`\n\nimport { B } from "${path}"\n`,
+  ],
+  [
+    "two scripts and no blank line",
+    "components/box.md",
+    (path) =>
+      `<script>\nimport "./box.css"\n</script>\n<script setup>\nimport { B } from "${path}"\n</script>\n`,
+  ],
+  [
+    "a tag on the next line",
+    "components/box.mdx",
+    (path) => `import { B } from "${path}"\n<B />\n`,
+  ],
+  [
+    "a quote mark before it",
+    "components/box.md",
+    (path) => `> import { B } from "${path}"\n`,
+  ],
+  [
+    "code fences in a list, in a quote and in a longer fence",
+    "components/box.mdx",
+    (path) =>
+      `1. \`\`\`tsx\n   import "zod"\n   \`\`\`\n\n> ~~~tsx\n> import "zod"\n> ~~~\n\n\`\`\`\`md\n\`\`\`tsx\nimport "zod"\n\`\`\`\n\`\`\`\`\n\nimport { B } from "${path}"\n`,
+  ],
+  [
+    "a brace on the same line",
+    "components/box.scss",
+    (path) => `.a { @import "${path}"; }\n`,
+  ],
+  [
+    "a style tag on the same line",
+    "components/box.svelte",
+    (path) => `<style>@import "${path}";</style>\n`,
+  ],
+  [
+    "a script tag on the same line",
+    "components/box.vue",
+    (path) => `<script>import { B } from "${path}"</script>\n`,
+  ],
+  [
+    "@charset on the same line",
+    "components/main.css",
+    (path) => `\uFEFF@charset "utf-8";@import "${path}";\n`,
+  ],
+  [
+    "a byte order mark in a stylesheet",
+    "components/main.css",
+    (path) => `\uFEFF@import "${path}";\n`,
+  ],
+  [
+    "a byte order mark in a .vue file",
+    "components/box.vue",
+    (path) => `\uFEFFimport { B } from "${path}"\n`,
+  ],
+  [
+    "comments that end on the same line",
+    "components/box.astro",
+    (path) =>
+      `/* a\n*/ import "./box.css"\n<!-- a --> import { B } from "${path}"\n`,
+  ],
+  [
+    "# before it",
+    "components/box.graphql",
+    (path) => `#import "./box.css"\n# import B from "${path}"\n`,
+  ],
+  [
+    "declare module on the same line of a file that does not parse",
+    "components/box.ts",
+    (path) => `const = 4\ndeclare module "a" { import { B } from "${path}" }\n`,
+  ],
+]) {
+  test(`reads the import of a file with ${name}`, async () => {
+    // ~ The same text with Windows line ends reads the same.
+    for (const end of ["\n", "\r\n"]) {
+      const text = (path, css) =>
+        source(path).replace("./box.css", css).replaceAll("\n", end)
+      const { code, stderr, item, content } = await buildBox({
+        [file]: text("@/registry/ui/button", "./box.css"),
+        ...uiFiles,
+      })
+      assert.equal(code, 0, stderr)
+      assert.equal(item.dependencies, undefined)
+      const paths = item.files.map((file) => file.path)
+      assert.ok(paths.includes("registry/ui/button.tsx"), paths.join())
+      assert.equal(
+        paths.includes("components/box.css"),
+        source("").includes("./box.css"),
+      )
+      assert.equal(
+        content,
+        text("@/components/ui/button", "@/components/box.css"),
+      )
+    }
+  })
+}
+
+for (const [name, file, source] of [
+  [
+    "a string of a .vue file",
+    "components/box.vue",
+    (path) => `const a = 'import { B } from "${path}"'\n`,
+  ],
+  [
+    "a template on one line of a .svelte file",
+    "components/box.svelte",
+    (path) => `const a = \`import { B } from "${path}"\`\n`,
+  ],
+  [
+    "a comment after code in an .astro file",
+    "components/box.astro",
+    (path) => `const a = 1 // import { B } from "${path}"\n`,
+  ],
+  [
+    "a string of a file that does not parse",
+    "components/box.tsx",
+    (path) => `const = 'import { B } from "${path}"'\n`,
+  ],
+  [
+    "a string of a .json file",
+    "components/box.json",
+    (path) => `["import { B } from '${path}'"]\n`,
+  ],
+  [
+    'a string after a line break written as "\\n"',
+    "components/box.json",
+    (path) => `["a\\nimport { B } from '${path}'"]\n`,
+  ],
+  [
+    "a comment of an .mdx file",
+    "components/box.mdx",
+    (path) => `{/*\nimport { B } from "${path}"\n*/}\n`,
+  ],
+]) {
+  test(`passes over import text in ${name}, and rewrites its path`, async () => {
+    const text = (path) => source(path) + source("./gone") + source("nanoid")
+    const { code, stderr, item, content } = await buildBox({
+      [file]: text("@/registry/ui/button"),
+      ...uiFiles,
+    })
+    assert.equal(code, 0, stderr)
+    assert.equal(item.dependencies, undefined)
+    assert.equal(item.files.length, 1)
+    assert.equal(content, text("@/components/ui/button"))
+  })
+}
+
+for (const file of ["components/box.mdx", "components/box.vue"]) {
+  test(`reads an import on a line of its own in a template of ${file}`, async () => {
+    const { code, stderr } = await buildBox({
+      [file]: 'const a = \`\nimport { B } from "./gone"\n\`\n',
+    })
+    assert.equal(code, 1)
+    assert.match(stderr, /error missing-import: "\.\/gone"/)
+  })
+}
+
+const long = 30_000
+
+for (const [name, file, line] of [
+  [
+    "a comment with the word import on every second line",
+    "components/box.tsx",
+    (i) => `// import order ${i}\nconst a${i} = ${i}\n`,
+  ],
+  [
+    "a name that ends in import on every line",
+    "components/box.tsx",
+    (i) => `const a${i}_import = 1\n`,
+  ],
+  [
+    "@import and no path on every second line",
+    "components/box.css",
+    (i) => `@import order ${i}\n.a${i} {}\n`,
+  ],
 ]) {
   test(
-    `reads a long ${file} with no import in time`,
-    { timeout: 60_000 },
+    `reads a long file in time with ${name}`,
+    // ~ A pattern that reads on to the end of the file from each line takes longer.
+    { timeout: 10_000 },
     async () => {
-      const source = Array.from({ length: 30_000 }, (_, i) => line(i)).join("")
+      const source = Array.from({ length: long }, (_, i) => line(i)).join("")
       const { code, stderr, content } = await buildBox({ [file]: source })
       assert.equal(code, 0, stderr)
       assert.equal(content, source)
