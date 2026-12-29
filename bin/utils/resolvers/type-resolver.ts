@@ -109,13 +109,28 @@ const textRanges = (content: string) => {
   return ranges
 }
 
-// ~ Import text in a comment, a string or a template is not an import of the file.
-const isText = (content: string, index: number, statement: string) => {
+// ~ The import statements. One in a comment, a string or a template is text, not an import of the file.
+export const importStatements = (content: string) => {
   const ranges = textRanges(content)
-  return [...statement.matchAll(/\bimport\b/g)].every((keyword) => {
-    const at = index + keyword.index
-    return ranges.some(({ start, end }) => start <= at && at < end)
-  })
+  const textAt = (at: number) =>
+    ranges.find(({ start, end }) => start <= at && at < end)
+  const pattern = new RegExp(regex.imports)
+  const statements: { statement: string; index: number; isText: boolean }[] = []
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(content))) {
+    const { 0: statement, index } = match
+    const text = textAt(index)
+    const isText = [...statement.matchAll(/\bimport\b/g)].every((keyword) =>
+      textAt(index + keyword.index),
+    )
+    // ~ This match starts in text and runs on into a real import, so search again after that text.
+    if (text && !isText) {
+      pattern.lastIndex = text.end
+      continue
+    }
+    statements.push({ statement, index, isText })
+  }
+  return statements
 }
 
 export const typeResolver = async ({
@@ -159,7 +174,7 @@ export const typeResolver = async ({
     return fromRegistry(file.target) && file
   }
 
-  for (const { 0: statement, index } of content.matchAll(regex.imports)) {
+  for (const { statement, isText } of importStatements(content)) {
     let current = statement
       .match(/['"](.*)['"]/)?.[1]
       .replace(/\/\//g, "/") as string
@@ -175,7 +190,7 @@ export const typeResolver = async ({
         : await resolveRelativeImport({ cwd, filepath, current })
       // ~ Skip an import whose target does not exist, so one broken path does not fail the item.
       if (!fs.existsSync(path.resolve(cwd, current))) {
-        if (isText(content, index, statement)) continue
+        if (isText) continue
         const absent = absentFromRegistry(current)
         if (absent) {
           data.transformations[orignal] = absent

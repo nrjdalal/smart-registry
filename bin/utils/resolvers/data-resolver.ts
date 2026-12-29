@@ -1,7 +1,6 @@
 import fs from "node:fs"
 import path from "node:path"
-import { regex } from "@/constants/regex"
-import { typeResolver } from "@/utils/resolvers"
+import { importStatements, typeResolver } from "@/utils/resolvers"
 import type { Declared } from "@/utils/transformer"
 
 export const dataResolver = async ({
@@ -110,17 +109,19 @@ export const dataResolver = async ({
       declared,
     })
 
-    data.content[filepath] = data.content[filepath].replace(
-      regex.imports,
-      (current) => {
-        const match = current.match(/['"](.*)['"]/)
-
-        if (match && transformations[match[1]]) {
-          return current.replace(match[1], transformations[match[1]].import)
-        }
-        return current
-      },
-    )
+    const content = data.content[filepath]
+    let replaced = ""
+    let at = 0
+    for (const { statement, index } of importStatements(content)) {
+      const match = statement.match(/['"](.*)['"]/)
+      replaced += content.slice(at, index)
+      replaced +=
+        match && transformations[match[1]]
+          ? statement.replace(match[1], transformations[match[1]].import)
+          : statement
+      at = index + statement.length
+    }
+    data.content[filepath] = replaced + content.slice(at)
   }
 
   return data
