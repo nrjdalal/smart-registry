@@ -1320,7 +1320,8 @@ const buildBox = async (files, args = []) => {
   })
   const run = await runCli(["-c", dir, "-r", ...args])
   const item = written(dir).includes("box") ? readItem(dir, "box") : undefined
-  return { ...run, item, content: item?.files[0].content }
+  const box = item?.files.find(({ path }) => path === file)
+  return { ...run, item, content: box?.content }
 }
 
 for (const [name, file, source] of [
@@ -1541,7 +1542,7 @@ test("reads the @import of a stylesheet, but not one in a comment", async () => 
   assert.deepEqual(item.dependencies, ["tailwindcss", "tw-animate-css"])
   assert.deepEqual(
     item.files.map((file) => file.path),
-    ["components/main.css", "components/box.css"],
+    ["components/box.css", "components/main.css"],
   )
   assert.equal(content, source("@/components/box.css"))
 })
@@ -1574,4 +1575,114 @@ test("reads an import inside declare module", async () => {
   })
   assert.equal(code, 0, stderr)
   assert.deepEqual(item.dependencies, ["svg-types"])
+})
+
+for (const [name, source, dependencies] of [
+  [
+    "a commented-out import below a comment with the word import",
+    '// import order matters\nimport "nanoid"\n// import pad from "left-pad"\n',
+    ["nanoid"],
+  ],
+  [
+    "a commented-out import over several lines",
+    'import "nanoid"\n// import {\n//   a,\n// } from "lodash"\n',
+    ["nanoid"],
+  ],
+  [
+    "quotes in a comment before the path",
+    'import a /* "y" */ from "nanoid"\n',
+    ["nanoid"],
+  ],
+  [
+    "a quoted name before the path",
+    'import { "a b" as c } from "nanoid"\n',
+    ["nanoid"],
+  ],
+  [
+    "a default import named type",
+    'import type from "nanoid"\nimport b from "zod"\n',
+    ["nanoid", "zod"],
+  ],
+  [
+    "import A = B.C",
+    'import * as B from "nanoid"\nimport A = B.C\n',
+    ["nanoid"],
+  ],
+]) {
+  test(`lists the right packages with ${name}`, async () => {
+    const { code, stderr, item } = await buildBox({
+      "components/box.tsx": source,
+    })
+    assert.equal(code, 0, stderr)
+    assert.deepEqual(item.dependencies, dependencies)
+  })
+}
+
+test("follows and rewrites import foo = require() of a local file", async () => {
+  const source = (path) => `import foo = require("${path}")\nexport { foo }\n`
+  const { code, stderr, item, content } = await buildBox({
+    "components/box.ts": source("./local"),
+    "components/local.ts": "export const a = 1\n",
+  })
+  assert.equal(code, 0, stderr)
+  assert.equal(item.files.length, 2)
+  assert.equal(content, source("@/components/local"))
+})
+
+for (const [name, source] of [
+  ["export from", '// import order matters\nexport * from "./a"\n'],
+  [
+    "import()",
+    '// import on demand\nconst A = lazy(() => import("./a"))\nexport * from "./b"\n',
+  ],
+  [
+    "import.meta",
+    '// import on demand\nconst u = import.meta.url\nexport * from "./a"\n',
+  ],
+  ["one lone quote", '// use import "\nexport * from "./a"\n'],
+  [
+    "one lone quote in a file that does not parse",
+    'const = 4 // use import "\nexport * from "./a"\n',
+  ],
+  [
+    "one lone quote in a .vue file",
+    '<script>\nconst a = 4 // use import "\nexport * from "./a"\n</script>\n',
+  ],
+]) {
+  test(`copies nothing by a comment with the word import above ${name}`, async () => {
+    const file = `components/box.${name.includes(".vue") ? "vue" : "tsx"}`
+    const { code, stderr, item, content } = await buildBox({
+      [file]: source,
+      "components/a.ts": "export const a = 1\n",
+      "components/b.ts": "export const b = 1\n",
+    })
+    assert.equal(code, 0, stderr)
+    assert.equal(item.files.length, 1)
+    assert.equal(item.dependencies, undefined)
+    assert.equal(content, source)
+  })
+}
+
+test("follows example code of a registryDependencies file only if it exists", async () => {
+  const source = (path) =>
+    `export const a = \`import { Button } from "${path}"\`\n`
+  const item = {
+    name: "box",
+    registryDependencies: ["button"],
+    files: [{ path: "components/box.tsx" }],
+  }
+  for (const [files, expected] of [
+    [uiFiles, "@/components/ui/button"],
+    [{}, "@/registry/ui/button"],
+  ]) {
+    const dir = makeFixture(
+      { "components/box.tsx": source("@/registry/ui/button"), ...files },
+      { items: [item] },
+    )
+    const { code, stderr } = await runCli(["-c", dir, "-r"])
+    assert.equal(code, 0, stderr)
+    const box = readItem(dir, "box").files
+    assert.equal(box.length, 1)
+    assert.equal(box[0].content, source(expected))
+  }
 })
