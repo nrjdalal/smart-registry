@@ -39,7 +39,7 @@ test("builds a multi-file item with no dependencies", async () => {
     `expected no undefined-filter crash, got: ${stderr}`,
   )
   const item = readItem(dir, "button")
-  assert.equal(item.name, "broken on purpose")
+  assert.equal(item.name, "button")
   assert.ok(Array.isArray(item.files) && item.files.length >= 1)
 })
 
