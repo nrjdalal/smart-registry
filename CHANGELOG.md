@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.2
+
+### Fixes
+
+- An import is read whatever a comment above it says, including the word `import`. Its package is listed in the item, and a file it imports that does not exist is a `missing-import`.
+
 ## 2.0.1
 
 ### Changes in the output
@@ -10,7 +16,6 @@
 ### Fixes
 
 - An alias inside `@/`, such as `@/components/*`, or one with the name of its folder, such as `@features/*` on `./features/*`, no longer cuts that folder from a path. The files of an item get the right target, type and import, and an imported file with the target `components/ui/<name>.tsx` is no longer a `missing-import` when `<name>` is in `registryDependencies`. A detected file can get another item name, such as `button` in place of `ui-button`, and an entry in `registry.json` that extends it needs that name too.
-- An import is read whatever a comment above it says, including the word `import`. Its package is listed in the item, and a file it imports that does not exist is a `missing-import`.
 
 ## 2.0.0
 

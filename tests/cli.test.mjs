@@ -961,6 +961,23 @@ test("reads a real import that follows a comment holding the word import", async
   )
 })
 
+test("follows an import in example code whose file exists", async () => {
+  const dir = makeFixture(
+    {
+      "registry/ui/button.tsx": "export const Button = () => null\n",
+      "components/box.tsx":
+        'export const sample = `import { Button } from "@/registry/ui/button"`\n',
+    },
+    { items: [{ name: "box", files: [{ path: "components/box.tsx" }] }] },
+  )
+  const { code, stderr } = await runCli(["-c", dir, "-r"])
+  assert.equal(code, 0, stderr)
+  const box = readItem(dir, "box").files.find(
+    (file) => file.path === "components/box.tsx",
+  )
+  assert.match(box.content, /"@\/components\/ui\/button"/)
+})
+
 test("reads a broken relative import as missing-import", async () => {
   const files = {
     "components/box.tsx": [
