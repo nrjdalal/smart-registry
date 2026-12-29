@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.2
+
+### Fixes
+
+- An import is read whatever a comment above it says, including the word `import`. Its package is listed in the item, and a file it imports that does not exist is a `missing-import`.
+
 ## 2.0.1
 
 ### Changes in the output
