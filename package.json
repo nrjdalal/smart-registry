@@ -60,6 +60,7 @@
     "@antfu/ni": "^30.6.0",
     "ajv": "^8.20.0",
     "execa": "^10.0.0",
+    "oxc-parser": "^0.165.1",
     "strip-json-comments": "^5.0.1",
     "tinyglobby": "^0.2.12",
     "yoctocolors": "^2.1.1"
@@ -77,6 +78,6 @@
     "typescript": "^7.1.2"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.12.0"
   }
 }

@@ -37,8 +37,14 @@ jobs:
       - name: Build
         run: bun run build
 
+      # the build needs a newer Node than the package does, so the lowest one in "engines" comes after it
+      - name: Setup the lowest Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22.12.0
+
       - name: Unit tests
-        run: bun run test:unit
+        run: node --test "tests/**/*.test.mjs"
 
       - name: Run with zero config
         shell: bash
