@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.1.0
+
+The imports of a JS or TS file are now read by a parser, [oxc-parser](https://oxc.rs/docs/guide/usage/parser), and no longer by a text pattern.
+
+### Changes in the output
+
+- The packages and files of an item come from real imports alone. Import text in a comment, a string, a template or a code fence of a Markdown file adds none. Its path is still rewritten, such as `@/registry/ui/button` to `@/components/ui/button`, if that file exists.
+- `import foo = require("x")` adds its package or its file to the item.
+- The lowest version of Node is now 22.12.0.
+
+### Fixes
+
+- A real import is read whatever stands above it or in it: JSX text such as `image/*` or `import things`, a lone backtick, a comment that holds `from "x"`, or `import foo = require("x")`.
+- A comment such as `// import order` above `"use client"`, `import()` or `export * from "./a"` no longer adds a package or a file by accident, and one with a lone quote no longer stops the item.
+- A JS or TS file that does not parse is named in the output, with the reason. Its imports are still read, by the text pattern.
+
 ## 2.0.2
 
 ### Fixes
