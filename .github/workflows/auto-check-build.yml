@@ -44,7 +44,7 @@ jobs:
           node-version: 22.12.0
 
       - name: Unit tests
-        run: node --test "tests/**/*.test.mjs"
+        run: bun run test:unit
 
       - name: Run with zero config
         shell: bash
