@@ -1686,3 +1686,19 @@ test("follows example code of a registryDependencies file only if it exists", as
     assert.equal(box[0].content, source(expected))
   }
 })
+
+for (const [file, line] of [
+  ["components/box.tsx", (i) => `// import order ${i}\nconst a${i} = ${i}\n`],
+  ["components/box.css", (i) => `/* import order ${i} */\n.a${i} {}\n`],
+]) {
+  test(
+    `reads a long ${file} with no import in time`,
+    { timeout: 60_000 },
+    async () => {
+      const source = Array.from({ length: 30_000 }, (_, i) => line(i)).join("")
+      const { code, stderr, content } = await buildBox({ [file]: source })
+      assert.equal(code, 0, stderr)
+      assert.equal(content, source)
+    },
+  )
+}
