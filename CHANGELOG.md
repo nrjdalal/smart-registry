@@ -7,8 +7,9 @@ The imports of a JS or TS file are now read by a parser, [oxc-parser](https://ox
 ### Changes in the output
 
 - The packages and files of an item come from real imports alone. In a JS or TS file, import text in a comment, a string or a template adds none. The path in such text is still rewritten, such as `@/registry/ui/button` to `@/components/ui/button`, if that file exists.
-- In any other file, such as `.md`, `.vue`, `.css` or `.json`, and in a JS or TS file that does not parse, an import counts only where a statement can start: at the start of a line, or after `;`, `{`, `}`, `>` or a closed comment. So one in a string or in the middle of a sentence adds nothing. One in a code fence of a Markdown file adds nothing either.
-- In those files, an import at the start of a line in a template of several lines counts as a real one. If its file does not exist, the item is now a `missing-import`, where 2.0.1 passes over it.
+- In any other file, such as `.md`, `.vue`, `.css` or `.json`, and in a JS or TS file that does not parse, an import counts only where a statement can start: at the start of a line, or after `;`, `{`, `}`, `>` or a closed comment. So one in the middle of a string or a sentence adds nothing. One in a code fence of a Markdown file adds nothing either.
+- In those files, three kinds of import text still count as real: one at the start of a line in a template of several lines, one in a string right after a `;`, `{`, `}` or `>`, such as `"<script>import x from './x'"`, and one at the start of a line in a `/* */` comment that opens after other text on its line. If the file does not exist, the item is now a `missing-import`, where 2.0.1 passes over it.
+- In those files, an import is not found if a comment outside its braces holds the word `import`, as in `import a, /* import b */ { c } from "x"`.
 - `import foo = require("x")` adds its package or its file to the item.
 
 ### Fixes

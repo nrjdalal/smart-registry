@@ -8,12 +8,12 @@ type Place = { start: number; end: number }
 export const unparsed = new Set<string>()
 
 const parse = (filename: string, content: string) => {
-  const { errors, module, program } = parseSync(filename, content, {
+  const { errors, program } = parseSync(filename, content, {
     // ~ A .js file can hold JSX.
     lang: /\.[cm]?js$/i.test(filename) ? "jsx" : undefined,
   })
-  const quoted: Place[] = module.staticImports.map((node) => node.moduleRequest)
-  // ~ The parser's list leaves out an import inside "declare module" and import foo = require().
+  const quoted: Place[] = []
+  // ~ The parser's own list of imports leaves out one inside "declare module" and import foo = require().
   for (const outer of program.body.flatMap((node) =>
     node.type === "TSModuleDeclaration" ? (node.body?.body ?? []) : [node],
   )) {
