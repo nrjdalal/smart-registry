@@ -1609,6 +1609,11 @@ for (const [name, source, dependencies] of [
     ["nanoid"],
   ],
   [
+    "an import of an empty path above it",
+    'import ""\nimport { nanoid } from "nanoid"\n',
+    ["nanoid"],
+  ],
+  [
     "import A = B.C",
     'import * as B from "nanoid"\nimport A = B.C\n',
     ["nanoid"],
@@ -1699,6 +1704,12 @@ for (const [name, file, source] of [
     (path) => `Type \`\`\` to open a block.\n\nimport { B } from "${path}"\n`,
   ],
   [
+    "a sentence that starts with the word import",
+    "components/box.mdx",
+    (path) =>
+      `import the table.\n\nThen get it from "zod"\n\nimport { B } from "${path}"\n`,
+  ],
+  [
     "a line that starts with code in three backticks",
     "components/box.mdx",
     (path) => `\`\`\` a \`\`\` is code.\n\nimport { B } from "${path}"\n`,
@@ -1730,7 +1741,7 @@ for (const [name, file, source] of [
     "a brace in a comment inside the braces of the import",
     "components/box.vue",
     (path) =>
-      `import {\n  A, // the {\n  B, /* } */\n} from "${path}"\nimport "./box.css"\n`,
+      `import {\n  A, // the {\n  B,\n} from "${path}"\nimport {\n  C, /* } */\n} from "./box.css"\n`,
   ],
   [
     "an indented script",
@@ -1768,7 +1779,7 @@ for (const [name, file, source] of [
     "code fences in a list, in a quote and in a longer fence",
     "components/box.mdx",
     (path) =>
-      `1. \`\`\`tsx\n   import "zod"\n   \`\`\`\n\n- \`\`\`tsx\n  import "zod"\n  \`\`\`\n\n> ~~~tsx\n> import "zod"\n> ~~~\n\n\`\`\`\`md\n\`\`\`tsx\nimport "zod"\n\`\`\`\n\`\`\`\`\n\nimport { B } from "${path}"\n`,
+      `1. \`\`\`tsx\n   import "zod"\n   \`\`\`\n\n- \`\`\`tsx\n  import "zod"\n  \`\`\`\n\n> ~~~tsx\n> import "zod"\n> ~~~\n\n\`\`\`\n\`\`\`tsx\nimport "zod"\n\`\`\`\n\n\`\`\`\`md\n\`\`\`tsx\nimport "zod"\n\`\`\`\n\`\`\`\`\n\nimport { B } from "${path}"\n`,
   ],
   [
     "a brace on the same line",
@@ -1788,7 +1799,8 @@ for (const [name, file, source] of [
   [
     "@charset on the same line",
     "components/main.css",
-    (path) => `\uFEFF@charset "utf-8";@import "${path}";\n`,
+    (path) =>
+      `\uFEFF@charset "utf-8";@import "./box.css";.a {} @import "${path}";\n`,
   ],
   [
     "a byte order mark in a stylesheet",
@@ -1872,6 +1884,19 @@ for (const [name, file, source] of [
     'a string after a line break written as "\\n"',
     "components/box.json",
     (path) => `["a\\nimport { B } from '${path}'"]\n`,
+  ],
+  [
+    "a line of a .vue file that // takes out",
+    "components/box.vue",
+    (path) => `  // foo(); import { B } from "${path}"\n`,
+  ],
+  [
+    "each place where a comment can open",
+    "components/box.astro",
+    (path) =>
+      ["/*", "*/ /*", "*/\nfoo(); /*", "*/\n  <!--", "-->\n"].join(
+        `\nimport { B } from "${path}"\n`,
+      ),
   ],
   [
     "a comment after code of a .vue file",
