@@ -1255,3 +1255,267 @@ for (const [utils, target, args, targets, dependencies, from] of [
     )
   })
 }
+
+// ~ Build the one item "box" from its first file, and give back that item and the run.
+const buildBox = async (files, args = []) => {
+  const [file] = Object.keys(files)
+  const dir = makeFixture(files, {
+    items: [{ name: "box", files: [{ path: file }] }],
+  })
+  const run = await runCli(["-c", dir, "-r", ...args])
+  const item = written(dir).includes("box") ? readItem(dir, "box") : undefined
+  return { ...run, item, content: item?.files[0].content }
+}
+
+for (const [name, file, source] of [
+  [
+    "JSX text that holds image/*",
+    "components/box.tsx",
+    'const a = <p>image/* files</p>\nimport { helper } from "@/lib/gone"\n/* end */\n',
+  ],
+  [
+    "a lone backtick in JSX text",
+    "components/box.tsx",
+    'const a = <p>press ` to open</p>\nimport { helper } from "@/lib/gone"\nconst b = <p>press ` to close</p>\n',
+  ],
+  [
+    "a backtick in the prose of an .mdx file",
+    "components/box.mdx",
+    'Press ` to open.\n\nimport { helper } from "@/lib/gone"\n\nPress ` to close.\n',
+  ],
+]) {
+  test(`reads a real import below ${name}`, async () => {
+    const { code, stdout, stderr } = await buildBox({ [file]: source })
+    assert.equal(code, 1)
+    assert.match(stderr, /error missing-import: "@\/lib\/gone"/)
+    assert.equal(lastLine(stdout), "Found 0 warnings and 1 error.")
+  })
+}
+
+for (const [name, source, dependencies] of [
+  [
+    "import foo = require() above it",
+    'import foo = require("x")\nimport { nanoid } from "nanoid"\n',
+    ["nanoid", "x"],
+  ],
+  [
+    "JSX text with the word import above it",
+    'const a = <p>import things</p>\nimport "zod"\nimport { nanoid } from "nanoid"\n',
+    ["nanoid", "zod"],
+  ],
+  [
+    "a comment inside it that names another path",
+    'import {\n  nanoid, // from "x"\n} from "nanoid"\n',
+    ["nanoid"],
+  ],
+  [
+    'a comment with the word import above "use client"',
+    '// import order\n"use client"\nimport { nanoid } from "nanoid"\n',
+    ["nanoid"],
+  ],
+]) {
+  test(`lists the package of an import with ${name}`, async () => {
+    const { code, stderr, item } = await buildBox({
+      "components/box.tsx": source,
+    })
+    assert.equal(code, 0, stderr)
+    assert.deepEqual(item.dependencies, dependencies)
+  })
+}
+
+const uiFiles = {
+  "components/box.css": ".box {}\n",
+  "registry/ui/button.tsx": "export const Button = () => null\n",
+  "registry/ui/card.tsx": "export const Card = () => null\n",
+}
+
+test("rewrites the path of each real import and nothing else", async () => {
+  const source = (button, css, card) =>
+    [
+      "// import order",
+      '"use client"',
+      'import foo = require("x")',
+      "import {",
+      '  Button, // from "x"',
+      `} from ${button}`,
+      `import ${css}`,
+      "const a = <p>import things</p>",
+      `import type { Card } from ${card}`,
+      'import { nanoid } from "nanoid"',
+      "",
+    ].join("\n")
+  const { code, stderr, content } = await buildBox({
+    "components/box.tsx": source(
+      '"@/registry/ui/button"',
+      '"./box.css"',
+      "'../registry/ui/card'",
+    ),
+    ...uiFiles,
+  })
+  assert.equal(code, 0, stderr)
+  assert.equal(
+    content,
+    source(
+      '"@/components/ui/button"',
+      '"@/components/box.css"',
+      "'@/components/ui/card'",
+    ),
+  )
+})
+
+for (const [name, above] of [
+  ["an emoji and Hindi text", '// 🎉🎉 नमस्ते\nconst a = "👩‍💻 दुनिया"\n'],
+  ["a byte order mark", "\uFEFF"],
+]) {
+  test(`rewrites the path of an import below ${name}`, async () => {
+    const source = (path) => `${above}import { Button } from "${path}"\n// 🎉\n`
+    const { code, stderr, content } = await buildBox({
+      "components/box.tsx": source("@/registry/ui/button"),
+      ...uiFiles,
+    })
+    assert.equal(code, 0, stderr)
+    assert.equal(content, source("@/components/ui/button"))
+  })
+}
+
+for (const [name, sample] of [
+  ["a comment", (path) => `// import { Button } from "${path}"\n`],
+  ["a string", (path) => `const a = 'import { Button } from "${path}"'\n`],
+  ["a template", (path) => `const a = \`import { B } from "${path}"\`\n`],
+]) {
+  test(`adds no package and no file from import text in ${name}`, async () => {
+    const source = (path) => sample(path) + sample("nanoid")
+    const { code, stderr, item, content } = await buildBox({
+      "components/box.tsx": source("@/registry/ui/button"),
+      ...uiFiles,
+    })
+    assert.equal(code, 0, stderr)
+    assert.equal(item.dependencies, undefined)
+    assert.equal(item.files.length, 1)
+    assert.equal(content, source("@/components/ui/button"))
+  })
+}
+
+test("reads a .js file that holds JSX", async () => {
+  const { code, stderr, item } = await buildBox({
+    "components/box.js":
+      'import { nanoid } from "nanoid"\nexport const Box = () => <p>{nanoid()}</p>\nexport const a = `import { z } from "zod"`\n',
+  })
+  assert.equal(code, 0, stderr)
+  assert.equal(stderr, "")
+  assert.deepEqual(item.dependencies, ["nanoid"])
+})
+
+test("reads a file that does not parse as plain text, and says so once", async () => {
+  const files = {
+    "components/box.tsx":
+      'import { one } from "@/gone/one"\nconst = 4\nimport { two } from "@/gone/two"\n',
+  }
+  const note =
+    /components\/box\.tsx does not parse \(.+\), so its imports are read as plain text/g
+  const { code, stdout, stderr } = await buildBox(files)
+  assert.equal(code, 1)
+  assert.match(stderr, /error missing-import: "@\/gone\/one"/)
+  assert.match(stderr, /error missing-import: "@\/gone\/two"/)
+  assert.equal(stderr.match(note)?.length, 1, stderr)
+  assert.equal(lastLine(stdout), "Found 0 warnings and 2 errors.")
+
+  const quiet = await buildBox(files, ["--quiet"])
+  assert.doesNotMatch(quiet.stderr, note)
+})
+
+test("reads the imports of an .mdx file and not those of its code fences", async () => {
+  const source = (path) =>
+    [
+      `import { Button } from "${path}"`,
+      "import {",
+      "  nanoid,",
+      "",
+      "  customAlphabet,",
+      '} from "nanoid"',
+      "",
+      "import things from the menu, then save.",
+      "",
+      "- A list",
+      "",
+      "  ```tsx",
+      '  import { z } from "zod"',
+      "  ```",
+      "",
+      "~~~tsx",
+      'import { clsx } from "clsx"',
+      `import { Card } from "${path.replace("button", "card")}"`,
+      'import { gone } from "@/gone"',
+      "~~~",
+      "",
+      'import { motion } from "motion/react"',
+      "",
+    ].join("\n")
+  const { code, stderr, item, content } = await buildBox({
+    "components/box.mdx": source("@/registry/ui/button"),
+    ...uiFiles,
+  })
+  assert.equal(code, 0, stderr)
+  assert.equal(stderr, "")
+  assert.deepEqual(item.dependencies, ["motion", "nanoid"])
+  assert.deepEqual(
+    item.files.map((file) => file.path),
+    ["components/box.mdx", "registry/ui/button.tsx"],
+  )
+  assert.equal(content, source("@/components/ui/button"))
+})
+
+test("reads the @import of a stylesheet, but not one in a comment", async () => {
+  const source = (path) =>
+    [
+      '@import "tailwindcss";',
+      `@import url(//host/a.css);@import "${path}";`,
+      '@source "./src/*";',
+      "@import 'tw-animate-css' layer(base);",
+      '/* @import "./gone.css"; */',
+      '// @import "./gone.scss";',
+      '@import url("./other.css");',
+      "",
+    ].join("\n")
+  const { code, stderr, item, content } = await buildBox({
+    "components/main.css": source("./box.css"),
+    ...uiFiles,
+  })
+  assert.equal(code, 0, stderr)
+  assert.deepEqual(item.dependencies, ["tailwindcss", "tw-animate-css"])
+  assert.deepEqual(
+    item.files.map((file) => file.path),
+    ["components/main.css", "components/box.css"],
+  )
+  assert.equal(content, source("@/components/box.css"))
+})
+
+test("reads the imports of a .vue file, but not one in a comment", async () => {
+  const source = (path) =>
+    [
+      '<!-- import { a } from "./gone" -->',
+      "<script setup>",
+      '// import { b } from "./gone"',
+      'const u = "https://x.dev"; import { nanoid } from "nanoid"',
+      `import { Button } from "${path}"`,
+      "</script>",
+      "",
+    ].join("\n")
+  const { code, stderr, item, content } = await buildBox({
+    "components/box.vue": source("@/registry/ui/button"),
+    ...uiFiles,
+  })
+  assert.equal(code, 0, stderr)
+  assert.deepEqual(item.dependencies, ["nanoid"])
+  assert.equal(item.files.length, 2)
+  assert.equal(content, source("@/components/ui/button"))
+})
+
+test("reads an import inside declare module", async () => {
+  const { code, stderr, item } = await buildBox({
+    "lib/box.d.ts":
+      'declare module "*.svg" {\n  import { SVGProps } from "svg-types"\n  const a: SVGProps\n  export default a\n}\n',
+  })
+  assert.equal(code, 0, stderr)
+  assert.deepEqual(item.dependencies, ["svg-types"])
+})
