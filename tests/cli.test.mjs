@@ -1075,6 +1075,14 @@ for (const [utils, target, args, targets, dependencies, from] of [
   [newYork, "lib/utils.ts", [], [card], [], "@/lib/utils"],
   [plain, "lib/cn.ts", [], [card, "lib/cn.ts"], packages, "@/lib/cn"],
   [
+    "utils/cn.ts",
+    "utils/cn.ts",
+    [],
+    [card, "utils/cn.ts"],
+    packages,
+    "@/utils/cn",
+  ],
+  [
     plain,
     "~/lib/utils.ts",
     ["-u"],
