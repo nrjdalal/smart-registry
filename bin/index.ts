@@ -366,7 +366,8 @@ const main = async () => {
               transformer({ cwd, aliases, filepath, declared })
             const isUtils = (file: { path: string }) =>
               read(file.path).target === "lib/utils.ts"
-            registryItem.files = registryItem.files.filter(
+            const files = registryItem.files
+            registryItem.files = files.filter(
               (file: { path: string; target: string }) =>
                 file.target !== "lib/utils.ts" &&
                 !(
@@ -377,7 +378,7 @@ const main = async () => {
             // ~ A utils file that moved to another place still needs its packages
             if (
               registryItem.dependencies &&
-              !registryItem.files.some(isUtils)
+              registryItem.files.length < files.length
             ) {
               registryItem.dependencies = registryItem.dependencies.filter(
                 (dep: string) => !["clsx", "tailwind-merge"].includes(dep),
